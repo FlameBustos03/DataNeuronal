@@ -184,6 +184,9 @@ _news_cache = {'ts': 0, 'items': []}
 NEWS_FEEDS = [
     ('Cointelegraph', 'https://cointelegraph.com/rss'),
     ('Decrypt', 'https://decrypt.co/feed'),
+    ('CoinDesk', 'https://www.coindesk.com/arc/outboundfeeds/rss/?outputType=xml'),
+    ('BBC Business', 'https://feeds.bbci.co.uk/news/business/rss.xml'),
+    ('CNBC', 'https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=10000664'),
 ]
 
 
@@ -201,11 +204,17 @@ def get_news():
 
     ns = {'media': 'http://search.yahoo.com/mrss/'}
     articles = []
+    import requests as _req
     for source_name, url in NEWS_FEEDS:
         try:
-            req = urllib.request.Request(url, headers={'User-Agent': 'Mozilla/5.0 (NeuralTree Terminal)'})
-            with urllib.request.urlopen(req, timeout=8) as resp:
-                root = ET.fromstring(resp.read())
+            resp = _req.get(
+                url,
+                headers={'User-Agent': 'Mozilla/5.0 (NeuralTree Terminal)'},
+                timeout=10,
+                allow_redirects=True,
+            )
+            resp.raise_for_status()
+            root = ET.fromstring(resp.content)
             for item in root.iter('item'):
                 title = item.findtext('title', '')
                 link = item.findtext('link', '')

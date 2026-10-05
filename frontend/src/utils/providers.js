@@ -6,7 +6,7 @@
  *   Polygon / Twelve Data / Finnhub do not beat this for crypto tape.
  * - Equities/ETFs: no free L2 tape that is clearly superior. Optional Finnhub
  *   quotes (DELAYED badge) when REACT_APP_FINNHUB_KEY is set. Never labeled LIVE.
- * - News: KEEP backend RSS (Cointelegraph + Decrypt). NewsAPI needs a key and CORS.
+ * - News: KEEP backend RSS (Cointelegraph, Decrypt, CoinDesk, BBC Business, CNBC). No NewsAPI key.
  * - Stream: KEEP DEMO LIVE until LiveKit/Mux/IVS is wired.
  */
 
@@ -46,7 +46,7 @@ export const PROVIDERS = [
     auth: 'local',
     badge: 'LOCAL',
     decision: 'KEEP',
-    why: 'News con portadas sin NewsAPI key. Si cae, el desk crypto sigue.',
+    why: 'RSS gratis multi-fuente vía Flask. Si cae, el desk crypto sigue.',
   },
   {
     id: 'stream',

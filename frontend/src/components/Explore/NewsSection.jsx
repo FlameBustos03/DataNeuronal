@@ -6,7 +6,7 @@ import { ErrorCenter, NewsSkeleton, StatusBanner } from '../common/LoadState';
 
 /**
  * Live market news via backend RSS proxy (/api/news):
- * Cointelegraph + Decrypt feeds parsed server-side, real cover images,
+ * Cointelegraph, Decrypt, CoinDesk, BBC Business, CNBC — server RSS proxy,
  * no API key and no CORS issues. Cached 5 min in backend.
  */
 
@@ -237,7 +237,7 @@ const FALLBACK_COVERS = [
   'linear-gradient(135deg, #1F1B2E, #F23645)',
 ];
 
-const CATEGORIES = ['All', 'BTC', 'ETH', 'Trading', 'Market', 'Regulation'];
+const CATEGORIES = ['All', 'BTC', 'ETH', 'Oil', 'USD', 'Crypto', 'Trading', 'Market', 'Regulation'];
 
 /** Keyword proxy — labeled as estimado, never claimed as a model. */
 function estimateImpact(title = '') {
@@ -301,9 +301,17 @@ export default function NewsSection() {
 
   const filtered = useMemo(() => {
     if (filter === 'All') return articles;
-    return articles.filter((a) =>
-      a.categories.toUpperCase().includes(filter.toUpperCase())
-    );
+    const f = filter.toUpperCase();
+    const aliases = {
+      CRYPTO: ['CRYPTO', 'BITCOIN', 'ETHEREUM', 'BTC', 'ETH', 'COIN', 'TOKEN', 'BLOCKCHAIN'],
+      OIL: ['OIL', 'CRUDE', 'WTI', 'BRENT', 'PETROLEUM', 'OPEC'],
+      USD: ['USD', 'DOLLAR', 'FED', 'TREASURY', 'FX', 'FOREX', 'DXY'],
+    };
+    const keys = aliases[f] || [f];
+    return articles.filter((a) => {
+      const blob = `${a.categories || ''} ${a.source || ''}`.toUpperCase();
+      return keys.some((k) => blob.includes(k));
+    });
   }, [articles, filter]);
 
   const [hero, ...rest] = filtered;
