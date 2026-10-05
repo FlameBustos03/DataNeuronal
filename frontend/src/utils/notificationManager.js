@@ -100,3 +100,46 @@ export const NotificationManager = {
 };
 
 export default NotificationManager;
+
+
+/** Browser Notification API helpers (toast remains primary fallback). */
+export async function requestBrowserPermission() {
+  if (typeof window === 'undefined' || !('Notification' in window)) {
+    return 'unsupported';
+  }
+  if (Notification.permission === 'granted') return 'granted';
+  if (Notification.permission === 'denied') return 'denied';
+  try {
+    const res = await Notification.requestPermission();
+    return res;
+  } catch {
+    return 'denied';
+  }
+}
+
+export function pushBrowserNotification(title, body, opts = {}) {
+  if (typeof window === 'undefined' || !('Notification' in window)) return false;
+  if (Notification.permission !== 'granted') return false;
+  try {
+    const n = new Notification(title, {
+      body,
+      icon: '/favicon.svg',
+      badge: '/favicon.svg',
+      tag: opts.tag || 'qnv-alert',
+      renotify: true,
+      silent: Boolean(opts.silent),
+    });
+    if (opts.onClick) n.onclick = opts.onClick;
+    setTimeout(() => {
+      try { n.close(); } catch { /* noop */ }
+    }, opts.ttlMs || 8000);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+// Attach onto manager for convenience
+NotificationManager.requestBrowserPermission = requestBrowserPermission;
+NotificationManager.pushBrowser = pushBrowserNotification;
+

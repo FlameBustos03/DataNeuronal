@@ -40,6 +40,12 @@ const Head = styled.div`
     align-items: center;
     gap: 8px;
   }
+
+  .hint {
+    font-size: 10px;
+    color: var(--text-muted);
+    font-weight: 500;
+  }
 `;
 
 const HeadBtn = styled.button`
@@ -335,6 +341,13 @@ export default function AlertCenter({ onOpenChart, onOpenFlow, onAddToNotebook }
   useEffect(() => {
     NotificationManager.initAutoCleanup();
     setHistory(NotificationManager.getRecent().reverse());
+    if (NotificationManager.requestBrowserPermission) {
+      NotificationManager.requestBrowserPermission().then((perm) => {
+        if (perm === 'denied') {
+          /* toast-only fallback — silent */
+        }
+      });
+    }
   }, []);
 
   useEffect(() => {
@@ -391,6 +404,9 @@ export default function AlertCenter({ onOpenChart, onOpenFlow, onAddToNotebook }
         const message = `${describeRule(rule)} — last ${t.price.toLocaleString()} (${t.changePct >= 0 ? '+' : ''}${t.changePct.toFixed(2)}%)`;
         AlertManager[rule.priority === 'high' ? 'error' : 'success'](`${title}: ${message}`);
         NotificationManager.add({ type: up ? 'price-up' : 'price-down', title, message, time: new Date().toLocaleTimeString() });
+        if (NotificationManager.pushBrowser) {
+          NotificationManager.pushBrowser(title, message, { tag: `qnv-${rule.id}` });
+        }
         if (sound) playBeep();
         setRules((prev) => prev.map((r) => (r.id === rule.id ? { ...r, state: 'triggered' } : r)));
         setHistory(NotificationManager.getRecent().reverse());
@@ -485,6 +501,19 @@ export default function AlertCenter({ onOpenChart, onOpenFlow, onAddToNotebook }
           <HeadBtn onClick={() => setSound(!sound)} title="Alert sound">
             {sound ? <Volume2 /> : <VolumeX />}
             {sound ? 'Sound on' : 'Muted'}
+          </HeadBtn>
+          <HeadBtn
+            type="button"
+            title="Permiso de notificaciones del navegador (fallback: toast in-app)"
+            onClick={async () => {
+              const perm = await NotificationManager.requestBrowserPermission();
+              if (perm === 'granted') AlertManager.success('Notificaciones del navegador activadas');
+              else if (perm === 'denied') AlertManager.warning('Permiso denegado — usaremos toast in-app');
+              else if (perm === 'unsupported') AlertManager.warning('Este navegador no soporta Notification API');
+              else AlertManager.info('Confirma el diálogo del navegador para activar avisos');
+            }}
+          >
+            <Bell size={13} /> Notificaciones
           </HeadBtn>
           <HeadBtn
             onClick={() => {
