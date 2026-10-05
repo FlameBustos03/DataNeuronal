@@ -9,7 +9,7 @@ from __future__ import annotations
 import time
 import warnings
 from datetime import datetime
-from typing import Any, Dict, Optional, Tuple
+from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 import pandas as pd
@@ -311,6 +311,131 @@ class MarketDataFetcher:
 
         bundle["data_source"] = "live" if live_any else "simulated"
         return bundle
+
+
+    def fetch_yahoo_quotes_batch(
+        self,
+        symbols: Sequence[str],
+        limit: int = 48,
+    ) -> Dict[str, Any]:
+        """
+        Batch end-of-day Yahoo quotes for equities/ETFs (free, no key).
+        Cached ~yahoo_ttl_s. Returns map symbol -> quote dict with data_source.
+        """
+        cleaned: List[str] = []
+        seen = set()
+        for raw in symbols or []:
+            s = str(raw or "").strip().upper()
+            if not s or s in seen:
+                continue
+            seen.add(s)
+            cleaned.append(s)
+            if len(cleaned) >= max(1, min(int(limit), 64)):
+                break
+
+        if not cleaned:
+            return {"quotes": {}, "data_source": "empty", "count": 0}
+
+        cache_key = "yf_batch:" + ",".join(cleaned)
+        cached = self._cache_get(cache_key, self.yahoo_ttl_s)
+        if cached is not None:
+            return cached
+
+        # Map request symbol → yahoo ticker (identity for SPY/AAPL; remap for WTI etc.)
+        req_to_yahoo = {s: self.resolve_yahoo_ticker(s) for s in cleaned}
+        yahoo_list = list(dict.fromkeys(req_to_yahoo.values()))
+
+        quotes: Dict[str, Any] = {}
+        try:
+            print(f"📊 Yahoo batch quotes n={len(yahoo_list)}")
+            df = yf.download(
+                yahoo_list if len(yahoo_list) > 1 else yahoo_list[0],
+                period="5d",
+                interval="1d",
+                group_by="ticker",
+                auto_adjust=True,
+                threads=True,
+                progress=False,
+            )
+            if df is None or df.empty:
+                stale = self._cache_get_stale(cache_key)
+                if stale:
+                    return stale
+                return {"quotes": {}, "data_source": "empty", "count": 0, "error": "empty"}
+
+            def row_for(yahoo: str):
+                if isinstance(df.columns, pd.MultiIndex):
+                    if yahoo not in df.columns.get_level_values(0):
+                        return None
+                    sub = df[yahoo].dropna(subset=["Close"] if "Close" in df[yahoo].columns else df[yahoo].columns[:1])
+                else:
+                    # single-ticker flat columns
+                    sub = _flatten_yf_columns(df).dropna(subset=["Close"])
+                if sub is None or sub.empty:
+                    return None
+                last = sub.iloc[-1]
+                prev = sub.iloc[-2] if len(sub) > 1 else last
+                close = float(last["Close"])
+                prev_close = float(prev["Close"])
+                open_ = float(last["Open"]) if "Open" in sub.columns and not pd.isna(last["Open"]) else close
+                high = float(last["High"]) if "High" in sub.columns and not pd.isna(last["High"]) else close
+                low = float(last["Low"]) if "Low" in sub.columns and not pd.isna(last["Low"]) else close
+                vol = 0.0
+                if "Volume" in sub.columns:
+                    try:
+                        v = last["Volume"]
+                        vol = float(v) if not pd.isna(v) else 0.0
+                    except Exception:
+                        vol = 0.0
+                chg = ((close - prev_close) / prev_close * 100.0) if prev_close else 0.0
+                ts = sub.index[-1]
+                ts_str = ts.to_pydatetime().isoformat() if hasattr(ts, "to_pydatetime") else str(ts)
+                return {
+                    "symbol": yahoo,
+                    "source": "yahoo",
+                    "data_source": "delayed",
+                    "price": close,
+                    "open": open_,
+                    "high": high,
+                    "low": low,
+                    "volume": vol,
+                    "prev_close": prev_close,
+                    "changePct": round(chg, 4),
+                    "timestamp": ts_str,
+                }
+
+            yahoo_quotes = {}
+            for y in yahoo_list:
+                q = row_for(y)
+                if q:
+                    yahoo_quotes[y] = q
+                    # also cache single-quote key used by fetch_yahoo_quote
+                    self._cache_set(f"yf_quote:{y}", q)
+
+            for req, y in req_to_yahoo.items():
+                q = yahoo_quotes.get(y)
+                if not q:
+                    continue
+                # clone under request symbol
+                quotes[req] = {**q, "symbol": req, "yahoo": y}
+
+        except Exception as e:
+            self.last_errors[cache_key] = str(e)
+            print(f"❌ Yahoo batch error: {e}")
+            stale = self._cache_get_stale(cache_key)
+            if stale:
+                return stale
+            return {"quotes": {}, "data_source": "error", "count": 0, "error": str(e)}
+
+        payload = {
+            "quotes": quotes,
+            "data_source": "delayed" if quotes else "empty",
+            "count": len(quotes),
+            "provider": "yahoo",
+            "note": "EOD/delayed Yahoo via yfinance — not a live tick stream.",
+        }
+        self._cache_set(cache_key, payload)
+        return payload
 
     def fetch_multiple_assets(self, tickers, period="1y"):
         return {t: self.fetch_historical_data(t, period) for t in tickers}

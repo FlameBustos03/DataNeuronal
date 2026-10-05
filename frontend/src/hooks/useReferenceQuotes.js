@@ -3,12 +3,33 @@ import { reliableGet, FeedStatus } from '../utils/reliableClient';
 import { finnhubKey, hasFinnhub } from '../utils/providers';
 import { isLiveSymbol } from './useLiveMarket';
 
+const API = process.env.REACT_APP_API_URL || 'http://localhost:5001/api';
+
 /**
- * Optional DELAYED quotes for symbols Binance does not stream (ETFs, names).
- * Never promoted to LIVE. No-ops without REACT_APP_FINNHUB_KEY.
+ * Delayed quotes for symbols Binance does not stream (ETFs, equities).
+ * Prefer free Yahoo via backend /api/market/quotes; optional Finnhub overlay.
+ * Never promoted to LIVE. Falls through to indicative REF when empty.
  */
 
-function toTicker(q) {
+function fromYahoo(q) {
+  const price = Number(q?.price);
+  if (!Number.isFinite(price) || price <= 0) return null;
+  const changePct = Number(q?.changePct);
+  return {
+    price,
+    changePct: Number.isFinite(changePct) ? changePct : 0,
+    high: Number(q?.high) || price,
+    low: Number(q?.low) || price,
+    open: Number(q?.open) || price,
+    volumeQuote: Number(q?.volume) || 0,
+    source: 'yahoo',
+    feed: FeedStatus.DELAYED,
+    data_source: 'delayed',
+    ts: q?.timestamp ? Date.parse(q.timestamp) || Date.now() : Date.now(),
+  };
+}
+
+function fromFinnhub(q) {
   const price = Number(q?.c);
   const changePct = Number(q?.dp);
   if (!Number.isFinite(price) || price <= 0) return null;
@@ -21,12 +42,12 @@ function toTicker(q) {
     volumeQuote: 0,
     source: 'finnhub',
     feed: FeedStatus.DELAYED,
+    data_source: 'delayed',
     ts: Number(q?.t) ? q.t * 1000 : Date.now(),
   };
 }
 
-export function useReferenceQuotes(symbols = [], { intervalMs = 40_000, limit = 16 } = {}) {
-  const keyOn = hasFinnhub();
+export function useReferenceQuotes(symbols = [], { intervalMs = 60_000, limit = 48 } = {}) {
   const list = useMemo(() => {
     const seen = new Set();
     return (symbols || [])
@@ -37,31 +58,50 @@ export function useReferenceQuotes(symbols = [], { intervalMs = 40_000, limit = 
 
   const roster = list.join(',');
   const [quotes, setQuotes] = useState({});
-  const [status, setStatus] = useState(keyOn ? 'idle' : 'off');
+  const [status, setStatus] = useState('idle');
   const [error, setError] = useState('');
 
   useEffect(() => {
-    if (!keyOn) {
-      setStatus('off');
-      setQuotes({});
-      return undefined;
-    }
     if (!roster) {
       setStatus('idle');
+      setQuotes({});
       return undefined;
     }
 
     let cancelled = false;
     const abort = new AbortController();
-    const token = finnhubKey();
     const syms = roster.split(',');
 
     const load = async () => {
       setStatus((prev) => (prev === 'live' || prev === 'delayed' ? prev : 'loading'));
       const next = {};
       try {
+        const { data } = await reliableGet(
+          `${API}/market/quotes?symbols=${encodeURIComponent(syms.join(','))}&limit=${limit}`,
+          {
+            cacheKey: `yahoo:quotes:${roster}`,
+            ttlMs: 45_000,
+            retries: 1,
+            timeout: 20000,
+            signal: abort.signal,
+          }
+        );
+        const map = data?.quotes || {};
+        Object.keys(map).forEach((symbol) => {
+          const row = fromYahoo(map[symbol]);
+          if (row) next[symbol] = row;
+        });
+      } catch (err) {
+        if (cancelled || err?.name === 'AbortError') return;
+        /* Yahoo path failed — try Finnhub below / keep prior */
+      }
+
+      // Optional Finnhub fill for any still-missing symbols (requires key)
+      if (hasFinnhub()) {
+        const missing = syms.filter((s) => !next[s]);
+        const token = finnhubKey();
         await Promise.all(
-          syms.map(async (symbol) => {
+          missing.slice(0, 12).map(async (symbol) => {
             try {
               const { data } = await reliableGet(
                 `https://finnhub.io/api/v1/quote?symbol=${encodeURIComponent(symbol)}&token=${encodeURIComponent(token)}`,
@@ -73,22 +113,20 @@ export function useReferenceQuotes(symbols = [], { intervalMs = 40_000, limit = 
                   signal: abort.signal,
                 }
               );
-              const row = toTicker(data);
+              const row = fromFinnhub(data);
               if (row) next[symbol] = row;
             } catch {
-              /* one symbol failing must not blank the rest */
+              /* ignore per-symbol */
             }
           })
         );
-        if (cancelled) return;
-        setQuotes((prev) => ({ ...prev, ...next }));
-        setStatus(Object.keys(next).length ? 'delayed' : 'error');
-        setError(Object.keys(next).length ? '' : 'Finnhub no devolvió quotes');
-      } catch (err) {
-        if (cancelled || err?.name === 'AbortError') return;
-        setStatus((prev) => (Object.keys(quotes).length ? 'stale' : 'error'));
-        setError('Finnhub overlay offline');
       }
+
+      if (cancelled) return;
+      setQuotes((prev) => ({ ...prev, ...next }));
+      const n = Object.keys(next).length;
+      setStatus(n ? 'delayed' : 'error');
+      setError(n ? '' : 'Sin quotes Yahoo/Finnhub — usando REF');
     };
 
     load();
@@ -98,8 +136,7 @@ export function useReferenceQuotes(symbols = [], { intervalMs = 40_000, limit = 
       abort.abort();
       clearInterval(id);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [keyOn, roster, intervalMs]);
+  }, [roster, intervalMs, limit]);
 
-  return { quotes, status, error, enabled: keyOn };
+  return { quotes, status, error, enabled: true };
 }

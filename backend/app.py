@@ -324,6 +324,23 @@ def get_crypto_market(symbol):
         return jsonify({'error': str(e)}), 500
 
 
+
+@app.route('/api/market/quotes', methods=['GET'])
+def get_market_quotes():
+    """Batch delayed Yahoo quotes for equities/ETFs (watchlist). Free, no key."""
+    try:
+        raw = request.args.get('symbols') or ''
+        symbols = [s.strip().upper() for s in raw.split(',') if s.strip()]
+        limit = int(request.args.get('limit') or 48)
+        limit = max(1, min(limit, 64))
+        if not symbols:
+            return jsonify({'quotes': {}, 'data_source': 'empty', 'count': 0}), 200
+        payload = market_fetcher.fetch_yahoo_quotes_batch(symbols, limit=limit)
+        payload['timestamp'] = datetime.now().isoformat()
+        return jsonify(payload), 200
+    except Exception as e:
+        return jsonify({'error': str(e), 'quotes': {}, 'data_source': 'error'}), 500
+
 @app.route('/api/market/live', methods=['GET'])
 def get_live_bundle():
     """Snapshot of oil/DXY (Yahoo) + crypto (Binance) with data_source flag."""

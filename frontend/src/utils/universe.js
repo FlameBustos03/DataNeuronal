@@ -2,8 +2,8 @@
  * QuantumNeuronalView — Symbol universe across asset classes.
  *
  * Data honesty rule: `live` is true only for symbols the app can actually
- * stream (Binance public API, no key). Everything else is REFERENCE: the
- * ticker and metadata are real, the quote is not streamed here.
+ * stream (Binance public API, no key). Equities/ETFs use delayed Yahoo
+ * (or Finnhub if keyed) via /api/market/quotes; REF seed is fallback only.
  */
 
 import { BINANCE_MAP } from '../hooks/useLiveMarket';
@@ -107,7 +107,7 @@ const RAW = [
   ['PLTR', 'Palantir', 'equity', 'ai'],
   ['ORCL', 'Oracle', 'equity', 'ai'],
 
-  // ── ETFs (REFERENCE unless Finnhub key is set → DELAYED quotes) ──
+  // ── ETFs (delayed Yahoo via backend; REF seed fallback) ──
   // Broad / beta
   ['SPY', 'SPDR S&P 500', 'etf', 'macro', 'broad'],
   ['VOO', 'Vanguard S&P 500', 'etf', 'macro', 'broad'],

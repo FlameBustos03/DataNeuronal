@@ -253,7 +253,7 @@ export default function WatchlistPanel({
                 onClick={() => onSelect?.({ ...item, price, change })}
               >
                 <span className="ticker">{item.symbol}</span>
-                <span className="tag">{liveSym ? 'LIVE' : t?.source === 'finnhub' ? 'DLY' : 'REF'}</span>
+                <span className="tag">{liveSym ? 'LIVE' : (t?.source === 'yahoo' || t?.source === 'finnhub' || t?.feed === 'DELAYED' || t?.data_source === 'delayed') ? 'DLY' : 'REF'}</span>
               </Hit>
               <Price>{px > 0 ? fmtPrice(px) : '—'}</Price>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 2 }}>

@@ -400,7 +400,7 @@ export default function MarketBrowser({ onOpenChart, onOpenTree, onOpenQuant, on
         icon={Globe}
         kicker="Trade"
         title="Markets"
-        subtitle="Qué: universo por clase, con ETFs tipo Finviz. Qué importa: el ticker. LIVE = Binance; DELAYED = Finnhub; REF = tape indicativo local (nunca LIVE)."
+        subtitle="Qué: universo por clase, con ETFs tipo Finviz. Qué importa: el ticker. LIVE = Binance; DELAYED = Yahoo (o Finnhub); REF = seed local (nunca LIVE)."
       >
         <Chip $tone="primary">{rows.length} símbolos</Chip>
         <Chip $tone={liveCount ? 'up' : 'muted'}>{liveCount} LIVE</Chip>
@@ -529,7 +529,7 @@ export default function MarketBrowser({ onOpenChart, onOpenTree, onOpenQuant, on
                       r.live
                         ? 'Stream real de Binance'
                         : r.delayed
-                        ? 'Quote Finnhub — DELAYED, no L2'
+                        ? 'Quote delayed (Yahoo/Finnhub) — no L2'
                         : 'Tape indicativo local — no es un quote de mercado'
                     }
                   >
@@ -571,7 +571,7 @@ export default function MarketBrowser({ onOpenChart, onOpenTree, onOpenQuant, on
 
         <Note>
           <Globe />
-          LIVE = Binance público. DELAYED = Finnhub (si hay key). REF = tape indicativo local
+          LIVE = Binance público. DELAYED = Yahoo via backend (o Finnhub). REF = seed local
           en ETFs — se mueve, no se etiqueta LIVE. Todos los ETFs entran como favoritos.
         </Note>
       </Body>
