@@ -150,7 +150,6 @@ export function buildIndicatorSeries(candles) {
   const ema9 = emaSeries(closes, 9);
   const ema21 = emaSeries(closes, 21);
   const bbPeriod = 20;
-  const mid = emaSeries(closes, bbPeriod); // use SMA-like via ema for smoothness; true SMA below
   const sma = new Array(closes.length).fill(null);
   const upper = new Array(closes.length).fill(null);
   const lower = new Array(closes.length).fill(null);
