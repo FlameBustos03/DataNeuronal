@@ -155,10 +155,10 @@ const volatility = AnalyticsUtils.calculateVolatility(prices)
 ## 🚀 Deployment
 
 ```bash
-# Frontend (Yarn)
+# Frontend (npm)
 cd frontend
-yarn install
-yarn start  # http://localhost:3000
+npm install
+npm start  # http://localhost:3000
 
 # Backend (Python)
 source venv/bin/activate
@@ -186,7 +186,7 @@ python backend/app.py  # http://localhost:5001
 
 ## 📝 Notas de Desarrollo
 
-- Se usa **Yarn** en lugar de npm (más seguro)
+- Se usa **npm** (un solo lockfile: package-lock.json)
 - Backend escucha en **0.0.0.0:5001**
 - Frontend en **localhost:3000**
 - WebSocket automático en reconexión
