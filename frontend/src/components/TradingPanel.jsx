@@ -47,6 +47,15 @@ const Title = styled.span`
   color: var(--text-secondary);
 `;
 
+const SimBanner = styled.div`
+  padding: 6px 10px;
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--warning);
+  background: color-mix(in srgb, var(--warning) 10%, var(--surface));
+  border-bottom: 1px solid color-mix(in srgb, var(--warning) 35%, var(--border));
+`;
+
 const Badge = styled.span`
   font-size: 9px;
   font-weight: 700;
@@ -327,8 +336,10 @@ export default function TradingPanel({ symbol, lastPrice }) {
     <Panel>
       <Head>
         <Title>Order ticket</Title>
-        <Badge title="Mismo libro que FLOW · no hay broker">Paper · qnv_paper_v1</Badge>
+        <Badge title="Simulación local · precios reales · sin broker">Simulación</Badge>
       </Head>
+      <SimBanner>Solo simulación — fills a precio live, P&L en localStorage. No hay broker real.</SimBanner>
+
 
       <Stats>
         <Stat>
@@ -454,7 +465,7 @@ export default function TradingPanel({ symbol, lastPrice }) {
             type="button"
             title="Reset paper book"
             onClick={() => {
-              if (!window.confirm('Reset paper a $10,000? Mismo libro que FLOW.')) return;
+              if (!window.confirm('¿Reiniciar simulación a $10,000? Mismo libro que FLOW.')) return;
               resetPaper();
               AlertManager.info('Paper book reset');
             }}
@@ -467,7 +478,7 @@ export default function TradingPanel({ symbol, lastPrice }) {
       <Orders>
         {!rows.length && (
           <div style={{ padding: 12, fontSize: 11, color: 'var(--text-muted)' }}>
-            No paper fills yet. FLOW y Chart comparten este libro.
+            Aún no hay fills de simulación. FLOW y Chart comparten este libro.
           </div>
         )}
         {rows.slice(0, 12).map((o) => (
