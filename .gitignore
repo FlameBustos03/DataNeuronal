@@ -1,0 +1,22 @@
+node_modules/
+*.pyc
+__pycache__/
+.venv/
+env/
+venv/
+*.egg-info/
+.pytest_cache/
+.DS_Store
+build/
+dist/
+*.egg
+.env
+.env.local
+*.log
+frontend/build/
+backend/.vscode/
+.vscode/
+
+# editor/tool caches
+.clj-kondo/.cache/
+.lsp/.cache/

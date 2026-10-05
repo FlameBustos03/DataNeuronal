@@ -1,0 +1,29 @@
+{
+  "name": "data-neuronal",
+  "version": "1.0.0",
+  "description": "Neural tree market prediction system with deep learning and technical indicators",
+  "private": true,
+  "workspaces": [
+    "frontend"
+  ],
+  "scripts": {
+    "dev": "echo 'Starting Neural Tree - use separate terminals for backend and frontend'",
+    "backend:dev": "cd backend && source ../venv/bin/activate && python3 app.py",
+    "backend:dev:win": "cd backend && ..\\venv\\Scripts\\activate && python app.py",
+    "frontend:dev": "cd frontend && npm start",
+    "build": "npm run frontend:build",
+    "frontend:build": "cd frontend && npm run build"
+  },
+  "devDependencies": {
+    "ajv": "^8.20.0",
+    "concurrently": "^8.0.0"
+  },
+  "overrides": {
+    "ajv-keywords": {
+      "ajv": "^8.12.0"
+    },
+    "schema-utils": {
+      "ajv": "^8.12.0"
+    }
+  }
+}
