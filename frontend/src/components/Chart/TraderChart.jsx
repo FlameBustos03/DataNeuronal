@@ -18,6 +18,12 @@ import {
   mapCandles,
   barsForPreset,
 } from '../../utils/chartView';
+import {
+  chartLocalizationTimeFormatter,
+  chartTickMarkFormatter,
+  formatChartCrosshairTime,
+} from '../../utils/localTime';
+
 
 const Wrap = styled.div`
   position: relative;
@@ -241,6 +247,10 @@ export default function TraderChart({
         borderColor: '#2A2E39',
         scaleMargins: { top: 0.06, bottom: 0.22 },
       },
+      localization: {
+        locale: 'es-MX',
+        timeFormatter: chartLocalizationTimeFormatter,
+      },
       timeScale: {
         borderColor: '#2A2E39',
         timeVisible: interval !== '1d',
@@ -249,6 +259,7 @@ export default function TraderChart({
         minBarSpacing: BAR_SPACING.min,
         rightOffset: RIGHT_OFFSET,
         shiftVisibleRangeOnNewBar: true,
+        tickMarkFormatter: chartTickMarkFormatter,
       },
       crosshair: {
         mode: CrosshairMode.Normal,
@@ -498,6 +509,8 @@ export default function TraderChart({
         {show && (
           <>
             <div className="ohlc">
+              <span>{formatChartCrosshairTime(show.time)}</span>
+              {' · '}
               <span>O</span>{px(show.open)} <span>H</span>{px(show.high)} <span>L</span>{px(show.low)}{' '}
               <span>C</span>{px(show.close)}
             </div>

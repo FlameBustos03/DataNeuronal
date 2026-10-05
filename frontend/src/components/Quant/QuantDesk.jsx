@@ -16,6 +16,7 @@ import { linkSymbol } from '../../utils/linkBus';
 import { AlertManager } from '../../utils/alerts';
 import { StatusBanner, LoadingCenter } from '../common/LoadState';
 import BrandLogo from '../Brand/BrandLogo';
+import { formatLocalTime } from '../../utils/localTime';
 
 const Wrap = styled.div`
   height: 100%;
@@ -348,7 +349,7 @@ export default function QuantDesk({
       ? q.last.toFixed(2)
       : q.last.toFixed(4)
     : '—';
-  const updated = q?.updatedAt ? new Date(q.updatedAt).toLocaleTimeString() : '—';
+  const updated = q?.updatedAt ? formatLocalTime(q.updatedAt) : '—';
 
   const sharePin = () => {
     pinSignal({

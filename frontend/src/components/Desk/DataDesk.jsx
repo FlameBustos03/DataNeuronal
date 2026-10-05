@@ -9,6 +9,7 @@ import { useConnectionStatus } from '../../hooks/useConnectionStatus';
 import { LIVE_SYMBOLS } from '../../utils/universe';
 import { Page, PageHead, Body, Chip, GhostBtn, Note, Card, CardHead, CardBody } from '../common/PageShell';
 import { StatusBanner } from '../common/LoadState';
+import { formatLocalTime } from '../../utils/localTime';
 
 const Grid = styled.div`
   display: grid;
@@ -148,7 +149,7 @@ export default function DataDesk() {
                 {(() => {
                   const last = listConfluence()[0];
                   return last
-                    ? `${last.symbol} ${last.action} · ${new Date(last.updatedAt).toLocaleTimeString()}`
+                    ? `${last.symbol} ${last.action} · ${formatLocalTime(last.updatedAt)}`
                     : '—';
                 })()}
               </span>
@@ -156,7 +157,7 @@ export default function DataDesk() {
             <Row>
               <span className="k">Last probe</span>
               <span className="v">
-                {feed.detail?.lastProbe ? new Date(feed.detail.lastProbe).toLocaleTimeString() : '—'}
+                {feed.detail?.lastProbe ? formatLocalTime(feed.detail.lastProbe) : '—'}
               </span>
             </Row>
           </CardBody>

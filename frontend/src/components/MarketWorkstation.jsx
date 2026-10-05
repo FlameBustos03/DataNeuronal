@@ -23,6 +23,7 @@ import { calcVolumeProfile } from '../utils/volumeProfile';
 import { ChartSkeleton, StatusBanner } from './common/LoadState';
 import PriceFlash from './common/PriceFlash';
 import { Activity, Bell, CandlestickChart, Network, Wifi, WifiOff, Target, StickyNote, BookOpen, Waves } from 'lucide-react';
+import { formatLocalTime } from '../utils/localTime';
 
 const Shell = styled.div`
   display: grid;
@@ -628,7 +629,7 @@ export default function MarketWorkstation({ onOpenTree, onOpenQuant, onOpenFlow,
       : 'demo';
   const connLabel =
     feedQuality && String(feedQuality).toUpperCase() !== 'CHECKING'
-      ? `${String(feedQuality).toUpperCase()}${lastUpdate ? ` · ${new Date(lastUpdate).toLocaleTimeString()}` : ''}`
+      ? `${String(feedQuality).toUpperCase()}${lastUpdate ? ` · ${formatLocalTime(lastUpdate)}` : ''}`
       : status === 'live'
       ? 'LIVE · real-time'
       : status === 'connecting'
@@ -694,7 +695,7 @@ export default function MarketWorkstation({ onOpenTree, onOpenQuant, onOpenFlow,
               format={(v) => `${Number(v) >= 0 ? '▲ +' : '▼ '}${Number(v).toFixed(2)}%`}
             />
             {lastUpdate && (
-              <span className="ts">tick {new Date(lastUpdate).toLocaleTimeString()}</span>
+              <span className="ts">tick {formatLocalTime(lastUpdate)}</span>
             )}
           </SymbolMeta>
           <HeadTools $open={session.state === 'open'}>
@@ -1002,7 +1003,7 @@ export default function MarketWorkstation({ onOpenTree, onOpenQuant, onOpenFlow,
             <div>
               <div style={{ color: 'var(--text-muted)', fontSize: 9, textTransform: 'uppercase' }}>Last tick</div>
               <div style={{ fontFamily: 'var(--font-family-mono)', fontWeight: 600 }}>
-                {lastUpdate ? new Date(lastUpdate).toLocaleTimeString() : '—'}
+                {lastUpdate ? formatLocalTime(lastUpdate) : '—'}
               </div>
             </div>
             <div>
@@ -1035,7 +1036,7 @@ export default function MarketWorkstation({ onOpenTree, onOpenQuant, onOpenFlow,
                 <span style={{ fontFamily: 'var(--font-family-mono)', fontWeight: 700 }}>{n.symbol}</span>
                 <span style={{ color: 'var(--text-secondary)' }}>{n.setup || n.title}</span>
                 <span style={{ marginLeft: 'auto', color: 'var(--text-muted)' }}>
-                  {new Date(n.createdAt || n.at).toLocaleTimeString()}
+                  {formatLocalTime(n.createdAt || n.at)}
                 </span>
               </div>
             ))}

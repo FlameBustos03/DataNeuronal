@@ -7,6 +7,7 @@ import { useThemeContext } from '../../context/ThemeContext';
 import { getSuggestedSection } from '../../utils/navigation';
 import { FAMILIES, isInFamily, familyHome } from '../../utils/deskMap';
 import WorkspaceSwitcher from './WorkspaceSwitcher';
+import { formatLocalTime } from '../../utils/localTime';
 
 const TopBarContainer = styled.header`
   display: flex;
@@ -272,14 +273,7 @@ const statusCopy = {
 };
 
 function formatClock(iso) {
-  if (!iso) return '—';
-  try {
-    const d = new Date(iso);
-    if (Number.isNaN(d.getTime())) return '—';
-    return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-  } catch {
-    return '—';
-  }
+  return formatLocalTime(iso, { withSeconds: true });
 }
 
 export const TopBar = ({

@@ -23,6 +23,7 @@ import {
 import { pinnedSignals } from '../../utils/chatStore';
 import { getAsset } from '../../utils/universe';
 import { Card, CardHead, CardBody, Grid, Tile, Chip, Empty, Note, fmtPct, fmtPrice } from '../common/PageShell';
+import { formatLocalTime } from '../../utils/localTime';
 
 const List = styled.div`
   display: flex;
@@ -629,7 +630,7 @@ export function SignalDigest({ stats, regime, onPickSymbol, onOpenChats }) {
                   <div className="d">{it.detail}</div>
                 </div>
                 <span className="n" style={{ fontSize: 10, color: 'var(--text-muted)' }}>
-                  {new Date(it.at).toLocaleTimeString()}
+                  {formatLocalTime(it.at)}
                 </span>
               </Item>
             ))}

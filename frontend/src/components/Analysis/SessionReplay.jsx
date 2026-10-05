@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import styled from 'styled-components';
 import { Pause, Play, FastForward, BookOpen } from 'lucide-react';
 import { Card, CardHead, CardBody, Chip, GhostBtn, Empty, Note } from '../common/PageShell';
+import { formatLocalTime, formatLocalDateTime } from '../../utils/localTime';
 
 const Stage = styled.div`
   display: flex;
@@ -165,7 +166,7 @@ export default function SessionReplay({
           ))}
           <Chip $tone="muted">
             {idx + 1}/{candles.length}
-            {ohlc?.t ? ` · ${new Date(ohlc.t).toLocaleString()}` : ''}
+            {ohlc?.t ? ` · ${formatLocalDateTime(ohlc.t)}` : ''}
           </Chip>
           {confluence?.action && <Chip $tone={confluence.tone}>{confluence.action}</Chip>}
           {onAddToNotebook && (
@@ -176,7 +177,7 @@ export default function SessionReplay({
                   symbol,
                   source: 'replay',
                   setup: 'session-replay',
-                  title: `${symbol} · replay ${ohlc?.t ? new Date(ohlc.t).toLocaleTimeString() : ''}`,
+                  title: `${symbol} · replay ${ohlc?.t ? formatLocalTime(ohlc.t) : ''}`,
                   notes: [
                     ohlc ? `OHLC ${ohlc.o} / ${ohlc.h} / ${ohlc.l} / ${ohlc.c}` : '',
                     confluence?.action ? `Confluence ${confluence.action} (${confluence.score100})` : '',

@@ -13,6 +13,7 @@ import FlowTicket from './FlowTicket';
 import ConfluenceStrip from '../Confluence/ConfluenceStrip';
 import RiskDesk from '../Desk/RiskDesk';
 import { useDeskAuth } from '../../context/DeskAuth';
+import { formatLocalTime } from '../../utils/localTime';
 
 const Page = styled.div`
   height: 100%;
@@ -544,7 +545,7 @@ export default function FlowDesk({
               <span>
                 {f.qty} @ {Number(f.price).toFixed(f.price >= 10 ? 2 : 4)} · {f.reason}
               </span>
-              <span>{new Date(f.at).toLocaleTimeString()}</span>
+              <span>{formatLocalTime(f.at)}</span>
               <span>{f.pnl ? f.pnl.toFixed(2) : ''}</span>
               <span />
             </Line>

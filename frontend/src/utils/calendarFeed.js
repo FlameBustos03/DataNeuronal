@@ -5,6 +5,7 @@
 
 import { finnhubKey } from './providers';
 import { getAsset } from './universe';
+import { formatLocalTime } from './localTime';
 
 export const IMPACT = {
   high: 'high',
@@ -133,7 +134,7 @@ export async function fetchFinnhubCalendar(now = new Date()) {
           impact,
           country: row.country || '',
           affects: ['SPY', 'QQQ', 'BTCUSD'],
-          time: at.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' }),
+          time: formatLocalTime(at),
           at: at.getTime(),
           date: at,
           dateLabel: at.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' }),
@@ -158,7 +159,7 @@ export async function fetchFinnhubCalendar(now = new Date()) {
           impact: 'high',
           country: 'US',
           affects: [sym].filter(Boolean),
-          time: at.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' }),
+          time: formatLocalTime(at),
           at: at.getTime(),
           date: at,
           dateLabel: at.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' }),

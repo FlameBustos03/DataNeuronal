@@ -34,6 +34,7 @@ import { linkSymbol, getLinked, subscribeLink } from '../utils/linkBus';
 import { AlertManager } from '../utils/alerts';
 import { LoadingCenter, StatusBanner } from './common/LoadState';
 import OrganismBanner from './common/OrganismBanner';
+import { formatLocalTime } from '../utils/localTime';
 
 const VisualizationContainer = styled.div`
   width: 100%;
@@ -1204,7 +1205,7 @@ export default function NeuralTreeVisualization({
 
             <DrawerMeta>
               Última actualización:{' '}
-              {new Date(liveSignal.updatedAt || Date.now()).toLocaleTimeString()}
+              {formatLocalTime(liveSignal.updatedAt || Date.now())}
               {' · '}
               Motivos derivados de indicadores / heat 24h (no noticias inventadas)
             </DrawerMeta>

@@ -13,6 +13,7 @@ import {
 import { linkSymbol } from '../../utils/linkBus';
 import { Page, PageHead, Chip, GhostBtn, Empty, Note } from '../common/PageShell';
 import { useDeskAuth } from '../../context/DeskAuth';
+import { formatLocalTime } from '../../utils/localTime';
 
 const Layout = styled.div`
   flex: 1;
@@ -494,7 +495,7 @@ export default function ChatsSection({
                     <div>
                       <div className="meta">
                         <b>{me ? 'Tú' : m.author}</b>
-                        <time>{new Date(m.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</time>
+                        <time>{formatLocalTime(m.at)}</time>
                         {m.signal && (
                           <Chip $tone="primary">
                             <Pin /> señal
@@ -607,7 +608,7 @@ export default function ChatsSection({
                   {p.signal.confidence ? ` · ${p.signal.confidence}%` : ''}
                 </div>
                 <div className="t">
-                  #{p.room} · {new Date(p.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                  #{p.room} · {formatLocalTime(p.at)}
                 </div>
               </PinRow>
             ))

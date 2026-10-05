@@ -6,6 +6,7 @@ import { sideFromAction } from '../../utils/confluence';
 import { armQuickAlert } from '../../utils/alertRules';
 import { AlertManager } from '../../utils/alerts';
 import { isLiveSymbol } from '../../hooks/useLiveMarket';
+import { formatLocalTime } from '../../utils/localTime';
 
 const Wrap = styled.div`
   flex-shrink: 0;
@@ -155,7 +156,7 @@ export default function ConfluenceStrip({
 
   const when = useMemo(() => {
     if (!v?.updatedAt) return '';
-    return new Date(v.updatedAt).toLocaleTimeString();
+    return formatLocalTime(v.updatedAt);
   }, [v?.updatedAt]);
 
   if (!v && !symbol) return null;

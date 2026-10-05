@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import styled from 'styled-components';
+import { formatLocalTime } from '../../utils/localTime';
 
 const Wrap = styled.div`
   position: relative;
@@ -207,9 +208,9 @@ export default function FlowCanvas({
 
       if (slice.length) {
         ctx.textAlign = 'left';
-        ctx.fillText(new Date(slice[0].t).toLocaleTimeString(), 6, h - 6);
+        ctx.fillText(formatLocalTime(slice[0].t), 6, h - 6);
         ctx.textAlign = 'right';
-        ctx.fillText(new Date(slice[slice.length - 1].t).toLocaleTimeString(), plotW - 4, h - 6);
+        ctx.fillText(formatLocalTime(slice[slice.length - 1].t), plotW - 4, h - 6);
       }
 
       canvas._map = { minP, maxP, plotW, plotH, slice };
@@ -256,7 +257,7 @@ export default function FlowCanvas({
               price: p,
               bid,
               ask,
-              time: new Date().toLocaleTimeString(),
+              time: formatLocalTime(new Date()),
             });
           }
           if (!drag.current) return;

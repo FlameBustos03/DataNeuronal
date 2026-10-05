@@ -38,6 +38,7 @@ import {
   Chip,
   GhostBtn,
 } from '../common/PageShell';
+import { formatLocalTime } from '../../utils/localTime';
 
 const TABS = [
   { id: 'brief', label: 'Daily Brief', icon: Sparkles, blurb: '3 movers · 2 catalizadores · 1 régimen' },
@@ -96,7 +97,7 @@ export default function IntelHub({
         </Chip>
         <Chip $tone={status === 'live' ? 'up' : status === 'stale' ? 'warn' : 'muted'}>
           {status === 'live' ? 'LIVE 24h' : status === 'loading' ? 'CARGANDO' : status === 'stale' ? 'STALE' : 'OFFLINE'}
-          {updatedAt ? ` · ${new Date(updatedAt).toLocaleTimeString()}` : ''}
+          {updatedAt ? ` · ${formatLocalTime(updatedAt)}` : ''}
         </Chip>
         {onOpenChart && (
           <GhostBtn type="button" onClick={() => onOpenChart(liveSymbol())}>

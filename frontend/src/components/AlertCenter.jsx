@@ -11,6 +11,7 @@ import { LIVE_SYMBOLS } from '../utils/universe';
 import { useKlinePack } from '../hooks/useKlinePack';
 import { lastRsi, calcCHoCH, calcFVG } from '../utils/advancedIndicators';
 import { loadAlertRules, saveAlertRules } from '../utils/alertRules';
+import { formatLocalTime, formatLocalDateTime } from '../utils/localTime';
 
 const SOUND_KEY = 'nt_alert_sound';
 
@@ -403,7 +404,7 @@ export default function AlertCenter({ onOpenChart, onOpenFlow, onAddToNotebook }
         const title = `Alert · ${rule.symbol}`;
         const message = `${describeRule(rule)} — last ${t.price.toLocaleString()} (${t.changePct >= 0 ? '+' : ''}${t.changePct.toFixed(2)}%)`;
         AlertManager[rule.priority === 'high' ? 'error' : 'success'](`${title}: ${message}`);
-        NotificationManager.add({ type: up ? 'price-up' : 'price-down', title, message, time: new Date().toLocaleTimeString() });
+        NotificationManager.add({ type: up ? 'price-up' : 'price-down', title, message, time: formatLocalTime(new Date()) });
         if (NotificationManager.pushBrowser) {
           NotificationManager.pushBrowser(title, message, { tag: `qnv-${rule.id}` });
         }
@@ -644,7 +645,7 @@ export default function AlertCenter({ onOpenChart, onOpenFlow, onAddToNotebook }
               >
                 <div className="t">{n.title}</div>
                 <div className="m">{n.message}</div>
-                <div className="ts">{new Date(n.timestamp).toLocaleString()}</div>
+                <div className="ts">{formatLocalDateTime(n.timestamp)}</div>
               </HistItem>
             ))
           )}

@@ -13,6 +13,7 @@ import {
   whyBullets,
   numOrEmpty,
 } from './notebookStore';
+import { formatLocalDateTime } from './localTime';
 
 const BLUE = [41, 98, 255];
 const INK = [22, 28, 36];
@@ -107,7 +108,7 @@ export async function exportNotebookPdf({
     ['Desk', profile.desk || '—'],
     ['Empresa', profile.firm || '—'],
     ['Periodo', range.label],
-    ['Generado', generated.toLocaleString()],
+    ['Generado', formatLocalDateTime(generated)],
     ['Trades en reporte', String(entries.length)],
   ];
   let y = 66;

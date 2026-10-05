@@ -27,6 +27,7 @@ import {
   fmtPrice,
   fmtPct,
 } from '../common/PageShell';
+import { formatLocalTime } from '../../utils/localTime';
 
 const MATRIX = 5;
 const CELLS = MATRIX * MATRIX;
@@ -400,7 +401,7 @@ export default function Heatmap({ onOpenInTree, onOpenInChart, onOpenInQuant, on
         </Chip>
         <Chip $tone={status === 'live' ? 'up' : status === 'stale' ? 'warn' : 'muted'}>
           {status === 'live' ? 'LIVE 24h' : status === 'stale' ? 'STALE' : status === 'loading' ? 'CARGANDO' : 'OFFLINE'}
-          {updatedAt ? ` · ${new Date(updatedAt).toLocaleTimeString()}` : ''}
+          {updatedAt ? ` · ${formatLocalTime(updatedAt)}` : ''}
         </Chip>
         <GhostBtn type="button" onClick={retry} title="Refrescar el libro de 24h">
           <RefreshCw /> Refresh

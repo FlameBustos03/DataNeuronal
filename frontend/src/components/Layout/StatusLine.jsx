@@ -2,6 +2,7 @@ import React, { useEffect, useState, memo } from 'react';
 import styled from 'styled-components';
 import { useMarketRegime } from '../../hooks/useMarketRegime';
 import { familyOf, moduleOf, HOTKEY_HINT } from '../../utils/deskMap';
+import { formatLocalTime } from '../../utils/localTime';
 
 const Bar = styled.footer`
   display: flex;
@@ -129,7 +130,7 @@ function StatusLine({
       <Sep>|</Sep>
       <span title="Last tick time">
         {symbol} · {feed}
-        {lastTick ? ` · tick ${new Date(lastTick).toLocaleTimeString()}` : ''}
+        {lastTick ? ` · tick ${formatLocalTime(lastTick)}` : ''}
       </span>
       <Sep>|</Sep>
       <Chip
@@ -147,7 +148,7 @@ function StatusLine({
         style={{ marginLeft: 'auto' }}
         title="⌘K paleta · M Market · F FLOW · K Markets · N Alerts · T Tree · H Heatmap · I Intel · Q QUANT · A Analysis · V Stream · C Chats · J Notebook · E Explore · D Data"
       >
-        {now.toLocaleTimeString()} · {HOTKEY_HINT}
+        {formatLocalTime(now, { withSeconds: true })} · {HOTKEY_HINT}
       </span>
     </Bar>
   );

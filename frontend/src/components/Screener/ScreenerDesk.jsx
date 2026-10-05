@@ -9,6 +9,7 @@ import { runScreener, SCREENER_FILTERS, setupTag } from '../../utils/screener';
 import { ASSET_CLASSES } from '../../utils/universe';
 import { Page, PageHead, Body, Chip, GhostBtn, Empty, Note, fmtPct } from '../common/PageShell';
 import { Skeleton, StatusBanner } from '../common/LoadState';
+import { formatLocalTime } from '../../utils/localTime';
 
 const Toolbar = styled.div`
   display: flex;
@@ -204,7 +205,7 @@ export default function ScreenerDesk({
           </Table>
           <Note style={{ margin: 12 }}>
             RSI Wilder 1h en 12 pares LIVE. Sin velas, oversold/overbought cae a proxy 24h (no se etiqueta RSI).
-            {updatedAt ? ` · book ${new Date(updatedAt).toLocaleTimeString()}` : ''}
+            {updatedAt ? ` · book ${formatLocalTime(updatedAt)}` : ''}
           </Note>
         </Body>
       )}
