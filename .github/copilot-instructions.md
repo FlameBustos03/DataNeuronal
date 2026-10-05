@@ -23,7 +23,7 @@ DataNeuronal/
 
 ## Tech Stack
 
-- **Backend**: Python 3.11+, Flask/FastAPI, TensorFlow, scikit-learn
+- **Backend**: Python 3.9, Flask/FastAPI, TensorFlow, scikit-learn
 - **Frontend**: React, D3.js/Three.js, WebSocket
 - **ML Models**: LSTM for time series prediction, Technical Indicators
 - **Data**: Real-time market data via APIs

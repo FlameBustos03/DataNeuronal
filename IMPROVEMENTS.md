@@ -146,7 +146,7 @@ const volatility = AnalyticsUtils.calculateVolatility(prices)
 - React Hot Toast
 
 ### Backend
-- Python 3.11+
+- Python 3.9 (matches venv)
 - Flask + Flask-SocketIO
 - TensorFlow/Keras
 - Pandas & NumPy
