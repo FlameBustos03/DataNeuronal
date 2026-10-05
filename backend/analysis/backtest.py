@@ -42,11 +42,15 @@ def walk_forward(
         future = closes[i + horizon]
         ret = (future - entry) / entry if entry else 0.0
         win = (ret > 0 and action == 'COMPRA') or (ret < 0 and action == 'VENTA')
+        signed = ret if action == 'COMPRA' else -ret
         rows.append({
             'i': i,
             'action': action,
             'ret': ret,
+            'signed': signed,
             'win': bool(win),
+            'entry': entry,
+            'exit': future,
         })
 
     if not rows:
@@ -59,10 +63,37 @@ def walk_forward(
         }
 
     wins = sum(1 for r in rows if r['win'])
-    rets = [r['ret'] * (1 if r['action'] == 'COMPRA' else -1) for r in rows]
-    # signed pnl if we always took the signal direction
+    rets = [r['signed'] for r in rows]
     avg = float(np.mean(rets))
     hit = wins / len(rows)
+
+    # Equity curve: compound signed bar returns starting at 1.0
+    equity = [1.0]
+    for s in rets:
+        equity.append(equity[-1] * (1.0 + float(s)))
+    peak = equity[0]
+    max_dd = 0.0
+    for e in equity:
+        if e > peak:
+            peak = e
+        dd = (e - peak) / peak if peak else 0.0
+        if dd < max_dd:
+            max_dd = dd
+
+    # Buy & hold over the traded window (first entry → last exit)
+    bh_start = rows[0]['entry']
+    bh_end = rows[-1]['exit']
+    buy_hold_return = ((bh_end - bh_start) / bh_start) if bh_start else 0.0
+    strategy_return = equity[-1] - 1.0
+
+    # Downsample equity for UI (cap ~80 points)
+    step = max(1, len(equity) // 80)
+    equity_curve = [
+        {'i': idx, 'equity': round(float(v), 6)}
+        for idx, v in enumerate(equity)
+        if idx % step == 0 or idx == len(equity) - 1
+    ]
+
     return {
         'available': True,
         'validated': False,
@@ -78,4 +109,9 @@ def walk_forward(
         'avg_signed_return': round(avg, 6),
         'compra_trades': sum(1 for r in rows if r['action'] == 'COMPRA'),
         'venta_trades': sum(1 for r in rows if r['action'] == 'VENTA'),
+        'strategy_return': round(float(strategy_return), 6),
+        'buy_hold_return': round(float(buy_hold_return), 6),
+        'max_drawdown': round(float(max_dd), 6),
+        'equity_curve': equity_curve,
+        'final_equity': round(float(equity[-1]), 6),
     }

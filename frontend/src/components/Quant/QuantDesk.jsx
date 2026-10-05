@@ -16,6 +16,7 @@ import { linkSymbol } from '../../utils/linkBus';
 import { AlertManager } from '../../utils/alerts';
 import { StatusBanner, LoadingCenter } from '../common/LoadState';
 import BrandLogo from '../Brand/BrandLogo';
+import BacktestPanel from './BacktestPanel';
 import { formatLocalTime } from '../../utils/localTime';
 
 const Wrap = styled.div`
@@ -558,6 +559,8 @@ export default function QuantDesk({
           </div>
         </Grid>
       )}
+
+      <BacktestPanel symbol={symbol} />
     </Wrap>
   );
 }
