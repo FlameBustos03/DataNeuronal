@@ -21,6 +21,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 # Import custom modules
 from indicators.technical_indicators import TechnicalIndicators
 from data.market_data import MarketDataFetcher
+from data.live_updates import LiveMarketUpdater
 from models.prediction_model import PredictionModel
 from api.neural_tree import NeuralTreeAnalyzer
 
@@ -44,11 +45,13 @@ market_state = {
     'ema_ratio': 1.0,
     'timestamp': datetime.now().isoformat(),
     'nodes': [],
-    'connections': []
+    'connections': [],
+    'data_source': 'simulated',
 }
 
 streaming_clients = set()
 update_thread = None
+live_updater = None
 
 # ==================== WebSocket Events ====================
 
@@ -70,100 +73,44 @@ def handle_subscribe(data):
     emit('subscribed', {'market': market, 'timestamp': datetime.now().isoformat()})
     print(f'📊 Client {request.sid} subscribed to {market}')
 
+@socketio.on('join')
+def handle_join(data):
+    market = (data or {}).get('room') or (data or {}).get('market') or 'USD/OIL'
+    join_room(market)
+    emit('subscribed', {'market': market, 'timestamp': datetime.now().isoformat()})
+    print(f'📊 Client {request.sid} joined {market}')
+
+@socketio.on('leave')
+def handle_leave(data):
+    market = (data or {}).get('room') or (data or {}).get('market') or 'USD/OIL'
+    leave_room(market)
+    print(f'📊 Client {request.sid} left {market}')
+
+
 # ==================== Live Market Update Functions ====================
 
 def simulate_market_movement():
-    """
-    Simula movimiento del mercado y emite actualizaciones en tiempo real
-    """
-    global market_state, update_thread
-    
-    base_price = 75.0
-    price_trend = 0
-    volume_trend = 0
-    
-    while len(streaming_clients) > 0:
-        try:
-            # Simular cambio de precio con tendencia
-            price_change = np.random.uniform(-0.5, 0.5) + (price_trend * 0.1)
-            market_state['price'] = max(50, market_state['price'] + price_change)
-            
-            # Actualizar tendencia
-            price_trend += np.random.uniform(-0.2, 0.2)
-            price_trend = np.clip(price_trend, -1, 1)
-            
-            # Simular volumen
-            market_state['volume'] = max(1000000, market_state['volume'] + np.random.uniform(-500000, 500000))
-            
-            # Calcular RSI simulado
-            market_state['rsi'] = 30 + (price_trend * 20) + np.random.uniform(-5, 5)
-            market_state['rsi'] = np.clip(market_state['rsi'], 0, 100)
-            
-            # Ratio de EMAs
-            market_state['ema_ratio'] = 1.0 + (price_trend * 0.02)
-            
-            # Generar nodes con movimiento basado en indicadores
-            nodes = neural_tree.generate_nodes()
-            updated_nodes = []
-            
-            for node in nodes:
-                updated_node = node.copy()
-                
-                # Mover nodo basado en RSI (overbought/oversold)
-                if market_state['rsi'] > 70:  # Overbought
-                    updated_node['x'] += np.random.uniform(-5, 5)
-                    updated_node['y'] -= 10  # Moverse arriba
-                    updated_node['color'] = '#FF6B6B'  # Rojo
-                elif market_state['rsi'] < 30:  # Oversold
-                    updated_node['x'] += np.random.uniform(-5, 5)
-                    updated_node['y'] += 10  # Moverse abajo
-                    updated_node['color'] = '#98D8C8'  # Verde
-                else:
-                    updated_node['color'] = '#4ECDC4'  # Azul por defecto
-                
-                # Cambiar tamaño basado en volumen
-                volume_factor = market_state['volume'] / 2500000  # Normalizar
-                updated_node['size'] = node['size'] * (0.8 + (volume_factor * 0.4))
-                
-                updated_nodes.append(updated_node)
-            
-            market_state['nodes'] = updated_nodes
-            market_state['connections'] = neural_tree.generate_connections(updated_nodes)
-            market_state['timestamp'] = datetime.now().isoformat()
-            
-            # Emitir actualización a todos los clientes
-            socketio.emit('market_update', {
-                'price': float(market_state['price']),
-                'volume': float(market_state['volume']),
-                'rsi': float(market_state['rsi']),
-                'ema_ratio': float(market_state['ema_ratio']),
-                'nodes': market_state['nodes'],
-                'connections': market_state['connections'],
-                'timestamp': market_state['timestamp']
-            }, room='USD/OIL')
-            
-            # Simular eventos de mercado ocasionales
-            if np.random.random() > 0.98:
-                event_type = np.random.choice(['news', 'volume_spike', 'volatility'])
-                socketio.emit('market_event', {
-                    'type': event_type,
-                    'message': f'Evento de mercado: {event_type.upper()}',
-                    'timestamp': datetime.now().isoformat()
-                }, room='USD/OIL')
-            
-            time.sleep(2)  # Actualizar cada 2 segundos
-        
-        except Exception as e:
-            print(f"Error en market simulation: {str(e)}")
-            time.sleep(2)
+    """Deprecated name kept for compatibility; delegates to LiveMarketUpdater."""
+    start_market_updates()
+
 
 def start_market_updates():
-    """Inicia thread de actualizaciones de mercado"""
-    global update_thread
-    if update_thread is None or not update_thread.is_alive():
-        update_thread = threading.Thread(target=simulate_market_movement, daemon=True)
-        update_thread.start()
-        print("🔄 Market update thread started")
+    """Start background live (Binance+Yahoo) market broadcaster with sim fallback."""
+    global live_updater, update_thread
+    if live_updater is None:
+        live_updater = LiveMarketUpdater(
+            socketio=socketio,
+            market_fetcher=market_fetcher,
+            indicators=indicators,
+            neural_tree=neural_tree,
+            market_state=market_state,
+            streaming_clients=streaming_clients,
+            poll_seconds=5.0,
+            room='USD/OIL',
+        )
+    live_updater.start()
+    update_thread = live_updater._thread
+    print("🔄 Market update thread started")
 
 # ==================== REST API Endpoints ====================
 
@@ -173,7 +120,9 @@ def health():
     return jsonify({
         'status': 'healthy',
         'timestamp': datetime.now().isoformat(),
-        'version': '1.0.0'
+        'version': '1.1.0',
+        'market_data_source': market_state.get('data_source', 'unknown'),
+        'market_price': market_state.get('price'),
     }), 200
 
 def _build_synthetic_ohlcv(days=120, base_price=75.0):
@@ -196,17 +145,19 @@ def _build_synthetic_ohlcv(days=120, base_price=75.0):
     )
 
 
-def _market_payload_from_df(df, source='live'):
+def _market_payload_from_df(df, source='live', market='USD/OIL'):
     df = df.copy()
     df['RSI'] = indicators.calculate_rsi(df['Close'])
     df['EMA_9'] = indicators.calculate_ema(df['Close'], 9)
     df['EMA_21'] = indicators.calculate_ema(df['Close'], 21)
     df['Volume_SMA'] = df['Volume'].rolling(window=20).mean()
     latest = df.iloc[-1]
+    data_source = 'simulated' if source in ('synthetic', 'simulated') else 'live'
     return {
-        'market': 'USD/OIL',
-        'source': source,
-        'timestamp': df.index[-1].isoformat(),
+        'market': market,
+        'source': data_source,
+        'data_source': data_source,
+        'timestamp': df.index[-1].isoformat() if hasattr(df.index[-1], 'isoformat') else str(df.index[-1]),
         'current_price': float(latest['Close']),
         'high': float(latest['High']),
         'low': float(latest['Low']),
@@ -304,16 +255,80 @@ def get_usd_oil_data():
         source = 'live'
 
         if df is None or df.empty:
-            # Degraded mode: keep cockpit usable without inventing a silent success path
-            print('⚠️ Yahoo Finance unavailable — serving synthetic USD/OIL series')
-            df = _build_synthetic_ohlcv()
-            source = 'synthetic'
+            print('⚠️ Yahoo Finance unavailable — serving simulated USD/OIL series')
+            df = _build_synthetic_ohlcv(base_price=float(market_state.get('price') or 75.0))
+            source = 'simulated'
 
-        return jsonify(_market_payload_from_df(df, source=source)), 200
+        return jsonify(_market_payload_from_df(df, source=source, market='USD/OIL')), 200
 
     except Exception as e:
         print(f"Error fetching USD/OIL data: {str(e)}")
         return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/market/usd-index', methods=['GET'])
+def get_usd_index_data():
+    """USD index (DX-Y.NYB) via Yahoo Finance."""
+    try:
+        period = request.args.get('period', '1y')
+        df = market_fetcher.fetch_historical_data('DX-Y.NYB', period)
+        source = 'live'
+        if df is None or df.empty:
+            print('⚠️ Yahoo DXY unavailable — simulated series')
+            df = _build_synthetic_ohlcv(base_price=104.0)
+            source = 'simulated'
+        return jsonify(_market_payload_from_df(df, source=source, market='USD/INDEX')), 200
+    except Exception as e:
+        print(f"Error fetching USD/INDEX: {e}")
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/market/crypto/<symbol>', methods=['GET'])
+def get_crypto_market(symbol):
+    """Crypto OHLCV from Binance public REST (no API key)."""
+    try:
+        interval = request.args.get('interval', '1h')
+        limit = int(request.args.get('limit', 120))
+        df = market_fetcher.fetch_binance_klines(symbol, interval=interval, limit=limit)
+        source = 'live'
+        if df is None or df.empty:
+            return jsonify({
+                'market': symbol.upper(),
+                'source': 'simulated',
+                'data_source': 'simulated',
+                'error': 'Binance unavailable',
+                'timestamp': datetime.now().isoformat(),
+            }), 503
+        payload = _market_payload_from_df(df, source=source, market=symbol.upper())
+        ticker = market_fetcher.fetch_binance_ticker(symbol)
+        if ticker:
+            payload['current_price'] = ticker['price']
+            payload['high'] = ticker['high']
+            payload['low'] = ticker['low']
+            payload['volume'] = ticker['volume']
+            payload['change_pct'] = ticker.get('change_pct')
+        return jsonify(payload), 200
+    except Exception as e:
+        print(f"Error fetching crypto {symbol}: {e}")
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/market/live', methods=['GET'])
+def get_live_bundle():
+    """Snapshot of oil/DXY (Yahoo) + crypto (Binance) with data_source flag."""
+    try:
+        bundle = market_fetcher.fetch_live_bundle()
+        bundle['websocket'] = {
+            'price': market_state.get('price'),
+            'volume': market_state.get('volume'),
+            'rsi': market_state.get('rsi'),
+            'data_source': market_state.get('data_source'),
+            'timestamp': market_state.get('timestamp'),
+        }
+        return jsonify(bundle), 200
+    except Exception as e:
+        return jsonify({'error': str(e), 'data_source': 'simulated'}), 500
+
 
 @app.route('/api/market/predictions', methods=['GET'])
 def get_predictions():
@@ -586,6 +601,7 @@ def get_performance_summary():
 if __name__ == '__main__':
     print("🚀 Neural Tree Market Prediction System Starting...")
     print("📡 Backend running on http://localhost:5001")
-    print("💡 News RSS + health. Tape crypto is Binance — no USD/OIL random walk.")
+    print("💡 Live market: Yahoo (WTI/Brent/DXY) + Binance public REST; sim fallback.")
+    start_market_updates()
 
     socketio.run(app, host='0.0.0.0', port=5001, debug=False, allow_unsafe_werkzeug=True)
