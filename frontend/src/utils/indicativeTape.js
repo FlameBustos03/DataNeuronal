@@ -5,7 +5,7 @@
 
 const SEED = {
   SPY: 564.2, VOO: 518.4, VTI: 291.8, QQQ: 489.6, QQQM: 201.3, IWM: 219.4,
-  DIA: 412.7, RSP: 181.2, SPLG: 71.4,
+  DIA: 412.7, RSP: 181.2, SPYM: 91.2,
   XLK: 232.1, XLF: 46.8, XLE: 91.2, XLV: 148.6, XLI: 136.4, XLY: 196.1,
   XLP: 81.3, XLU: 74.9, XLB: 91.8, XLRE: 41.6, XLC: 96.4,
   SMH: 262.4, SOXX: 241.8, XBI: 94.7, KRE: 54.2, XOP: 139.5,
@@ -22,8 +22,11 @@ function hash32(str) {
   return h >>> 0;
 }
 
+const ALIASES = { SPLG: 'SPYM' };
+
 export function seedPrice(symbol) {
-  const s = String(symbol || '').toUpperCase();
+  let s = String(symbol || '').toUpperCase();
+  s = ALIASES[s] || s;
   if (SEED[s]) return SEED[s];
   return 12 + (hash32(s) % 2400) / 10;
 }

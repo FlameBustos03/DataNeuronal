@@ -1,4 +1,4 @@
-import { ETF_UNIVERSE } from './universe';
+import { ETF_UNIVERSE, getAsset, resolveSymbol } from './universe';
 
 const KEY = 'qnv_watchlist';
 
@@ -17,13 +17,29 @@ export function loadDeskWatchlist() {
   try {
     const raw = JSON.parse(localStorage.getItem(KEY) || 'null');
     if (Array.isArray(raw) && raw.length) {
-      return raw.map((r) => ({
-        symbol: r.symbol,
-        name: r.name || r.symbol,
-        price: r.price || 0,
-        change: r.change || 0,
-        pinned: Boolean(r.pinned),
-      }));
+      const mapped = raw.map((r) => {
+        const symbol = resolveSymbol(r.symbol);
+        const asset = getAsset(symbol);
+        return {
+          symbol,
+          name: (asset && asset.name) || r.name || symbol,
+          price: r.price || 0,
+          change: r.change || 0,
+          pinned: Boolean(r.pinned),
+        };
+      });
+      // Dedupe after alias collapse (SPLG + SPYM → one SPYM)
+      const seen = new Set();
+      const deduped = [];
+      mapped.forEach((row) => {
+        if (seen.has(row.symbol)) return;
+        seen.add(row.symbol);
+        deduped.push(row);
+      });
+      if (JSON.stringify(deduped.map((x) => x.symbol)) !== JSON.stringify(raw.map((x) => x.symbol))) {
+        try { localStorage.setItem(KEY, JSON.stringify(deduped)); } catch { /* noop */ }
+      }
+      return deduped;
     }
   } catch { /* noop */ }
   return FALLBACK_WATCHLIST.map((w) => ({ ...w }));

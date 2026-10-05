@@ -117,7 +117,7 @@ const RAW = [
   ['IWM', 'iShares Russell 2000', 'etf', 'macro', 'broad'],
   ['DIA', 'SPDR Dow Jones', 'etf', 'macro', 'broad'],
   ['RSP', 'S&P 500 Equal Weight', 'etf', 'macro', 'broad'],
-  ['SPLG', 'SPDR Portfolio S&P 500', 'etf', 'macro', 'broad'],
+  ['SPYM', 'SPDR Portfolio S&P 500', 'etf', 'macro', 'broad'],
   // Sector SPDR + industry
   ['XLK', 'Technology Select', 'etf', 'ai', 'sector'],
   ['XLF', 'Financials Select', 'etf', 'banks', 'sector'],
@@ -220,8 +220,19 @@ export const UNIVERSE = RAW.map(([symbol, name, cls, theme, bucket]) => ({
 
 const BY_SYMBOL = new Map(UNIVERSE.map((a) => [a.symbol, a]));
 
+/** Legacy tickers → current Yahoo symbols (e.g. SPLG renamed to SPYM). */
+export const SYMBOL_ALIASES = {
+  SPLG: 'SPYM',
+};
+
+export function resolveSymbol(symbol) {
+  const s = String(symbol || '').toUpperCase();
+  return SYMBOL_ALIASES[s] || s;
+}
+
 export function getAsset(symbol) {
-  return BY_SYMBOL.get(String(symbol || '').toUpperCase()) || null;
+  const s = resolveSymbol(symbol);
+  return BY_SYMBOL.get(s) || null;
 }
 
 export function assetClassLabel(id) {

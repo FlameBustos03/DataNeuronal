@@ -1,4 +1,12 @@
-import { UNIVERSE, ETF_BUCKETS, searchUniverse, countsByEtfBucket, LIVE_SYMBOLS } from './universe';
+import {
+  UNIVERSE,
+  ETF_BUCKETS,
+  searchUniverse,
+  countsByEtfBucket,
+  LIVE_SYMBOLS,
+  getAsset,
+  resolveSymbol,
+} from './universe';
 import { isLiveSymbol } from '../hooks/useLiveMarket';
 
 describe('universe ETFs', () => {
@@ -21,5 +29,13 @@ describe('universe ETFs', () => {
 
   it('maps extra FX pairs that Binance actually streams', () => {
     expect(LIVE_SYMBOLS).toEqual(expect.arrayContaining(['GBPUSD', 'AUDUSD', 'EURUSD']));
+  });
+
+  it('lists SPYM (ex-SPLG) and aliases legacy SPLG', () => {
+    expect(UNIVERSE.some((a) => a.symbol === 'SPYM')).toBe(true);
+    expect(UNIVERSE.some((a) => a.symbol === 'SPLG')).toBe(false);
+    expect(resolveSymbol('SPLG')).toBe('SPYM');
+    expect(getAsset('SPLG')?.symbol).toBe('SPYM');
+    expect(getAsset('SPYM')?.name).toBe('SPDR Portfolio S&P 500');
   });
 });

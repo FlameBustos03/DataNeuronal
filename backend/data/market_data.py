@@ -25,6 +25,8 @@ BINANCE_HOSTS = [
 ]
 
 YAHOO_SYMBOLS = {
+    "SPLG": "SPYM",  # SPDR Portfolio S&P 500 renamed
+    "SPYM": "SPYM",
     "WTI": "CL=F",
     "BRENT": "BZ=F",
     "DXY": "DX-Y.NYB",
