@@ -37,7 +37,7 @@ The backend continuously simulates market movement and broadcasts updates to all
 The frontend receives live updates and animates the visualization:
 
 1. **WebSocket Connection** (`useNeuralTree.js`):
-   - Connects to backend at `http://localhost:5000`
+   - Connects to backend at `http://localhost:5001`
    - Subscribes to 'USD/OIL' market updates
    - Receives real-time data stream
 
@@ -141,7 +141,7 @@ python3 backend/app.py
 **Output:**
 ```
 🚀 Neural Tree Market Prediction System Starting...
-📡 Backend running on http://localhost:5000
+📡 Backend running on http://localhost:5001
 💡 Live market updates enabled via WebSocket
 🔄 Market update thread started
 ```
@@ -232,11 +232,11 @@ else:
 
 1. Check WebSocket connection:
    - Open browser DevTools → Network → WS
-   - Should show connection to `localhost:5000`
+   - Should show connection to `localhost:5001`
 
 2. Verify backend is running:
    ```bash
-   lsof -ti:5000
+   lsof -ti:5001
    ```
 
 3. Check console for errors:
@@ -245,7 +245,7 @@ else:
 
 ### Connection refused
 
-1. Ensure backend is running on port 5000
+1. Ensure backend is running on port 5001
 2. Check firewall settings
 3. Verify CORS is enabled (it is by default)
 
