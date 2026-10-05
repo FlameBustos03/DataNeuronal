@@ -51,7 +51,12 @@ export const MarketAPI = {
     api.get('/tree/connections'),
   
   getHealth: () => 
-    api.get('/health')
+    api.get('/health'),
+
+  getSignals: () => api.get('/analysis/signals'),
+  getCorrelation: (markets) => api.post('/analysis/correlation', { markets }),
+  getAdvancedAnalysis: (payload) => api.post('/analysis/advanced', payload),
+  getPerformanceSummary: () => api.get('/performance/summary'),
 };
 
 // ==================== WebSocket Client ====================

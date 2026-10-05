@@ -22,6 +22,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from indicators.technical_indicators import TechnicalIndicators
 from data.market_data import MarketDataFetcher
 from data.live_updates import LiveMarketUpdater
+from analysis.signals import build_asset_signal, build_signals_bundle, pearson_correlation
 from models.prediction_model import PredictionModel
 from api.neural_tree import NeuralTreeAnalyzer
 
@@ -436,165 +437,167 @@ def internal_error(error):
 
 @app.route('/api/analysis/fundamental', methods=['GET'])
 def get_fundamental_analysis():
-    """Get fundamental analysis data"""
-    try:
-        market = request.args.get('market', 'USD/OIL')
-        
-        # Simulated fundamental data
-        fundamentals = {
-            'market': market,
-            'peRatio': 16.5,
-            'pbRatio': 2.3,
-            'eps': 4.52,
-            'eps12m': 18.3,
-            'roe': 15.2,
-            'debt': 35.8,
-            'dividend': 2.8,
-            'revenue': 285.4,
-            'intrinsicValue': 1350.0,
-            'upside': 15.2,
-            'sentiment': {
-                'bullish': 62,
-                'neutral': 28,
-                'bearish': 10
-            },
-            'analystRating': 3.8,
-            'recommendation': 'BUY'
-        }
-        
-        return jsonify(fundamentals), 200
-    
-    except Exception as e:
-        print(f"Error getting fundamental analysis: {str(e)}")
-        return jsonify({'error': str(e)}), 500
+    """Fundamentals are NOT available from free public feeds used here."""
+    market = request.args.get('market', 'USD/OIL')
+    return jsonify({
+        'market': market,
+        'available': False,
+        'data_source': 'unavailable',
+        'validated': False,
+        'message': (
+            'No ofrecemos fundamentales inventados. '
+            'Este desk usa tape tecnico gratuito (Binance/Yahoo), no filings ni consensus de analistas.'
+        ),
+        'timestamp': datetime.now().isoformat(),
+    }), 200
+
 
 @app.route('/api/analysis/advanced', methods=['POST'])
 def get_advanced_analysis():
-    """Advanced technical analysis with multiple indicators"""
+    """Technical analysis from provided closes (or live bundle if omitted)."""
     try:
-        data = request.get_json()
-        prices = data.get('prices', [])
+        data = request.get_json(silent=True) or {}
+        prices = data.get('prices') or []
         market = data.get('market', 'USD/OIL')
-        
-        if not prices or len(prices) < 50:
-            return jsonify({'error': 'Insufficient data for analysis'}), 400
-        
-        # Calculate all indicators
-        df_prices = np.array(prices)
-        
-        rsi = indicators.calculate_rsi(df_prices, 14)
-        ema_9 = indicators.calculate_ema(df_prices, 9)
-        ema_21 = indicators.calculate_ema(df_prices, 21)
-        
-        # Calculate MACD
-        ema_12 = indicators.calculate_ema(df_prices, 12)
-        ema_26 = indicators.calculate_ema(df_prices, 26)
-        macd = ema_12 - ema_26 if len(ema_12) > 0 and len(ema_26) > 0 else []
-        
-        analysis = {
+        volumes = data.get('volumes')
+
+        if (not prices or len(prices) < 30) and not data.get('prices'):
+            # Pull live closes for a known key
+            bundle = market_fetcher.fetch_live_bundle()
+            key = market.replace('/', '').upper()
+            mapping = {
+                'USDOIL': 'WTI', 'CL=F': 'WTI', 'WTI': 'WTI',
+                'USDINDEX': 'DXY', 'DXY': 'DXY', 'DX-Y.NYB': 'DXY',
+                'BTC': 'BTC', 'BTCUSD': 'BTC', 'ETH': 'ETH', 'DYDX': 'DYDX', 'SOL': 'SOL',
+            }
+            asset_key = mapping.get(key, key if key in (bundle.get('assets') or {}) else 'WTI')
+            asset = (bundle.get('assets') or {}).get(asset_key) or {}
+            prices = asset.get('closes') or []
+            volumes = asset.get('volumes')
+            market = asset_key
+
+        if not prices or len(prices) < 20:
+            return jsonify({
+                'error': 'Insufficient live data for analysis',
+                'data_source': 'simulated',
+                'validated': False,
+            }), 400
+
+        sig = build_asset_signal(market, prices, volumes, indicators)
+        return jsonify({
             'market': market,
             'timestamp': datetime.now().isoformat(),
+            'data_source': sig.get('data_source', 'live'),
+            'validated': False,
+            'action': sig['action'],
+            'recommendation': sig['signal'],
+            'explanation': sig.get('explanation'),
+            'reasons': sig.get('reasons'),
             'indicators': {
-                'rsi': float(rsi[-1]) if len(rsi) > 0 and not np.isnan(rsi[-1]) else None,
-                'ema_9': float(ema_9[-1]) if len(ema_9) > 0 else None,
-                'ema_21': float(ema_21[-1]) if len(ema_21) > 0 else None,
-                'macd': float(macd[-1]) if len(macd) > 0 else None,
-                'volatility': float(np.std(np.diff(df_prices) / df_prices[:-1]) * 100),
-                'trend': 'BULLISH' if ema_9[-1] > ema_21[-1] else 'BEARISH',
-                'signal_strength': 'STRONG' if abs(ema_9[-1] - ema_21[-1]) > 1 else 'WEAK'
+                **(sig.get('indicators') or {}),
+                'trend': 'BULLISH' if sig['action'] == 'COMPRA' else 'BEARISH' if sig['action'] == 'VENTA' else 'NEUTRAL',
+                'signal_strength': 'STRONG' if abs(sig.get('score') or 0) >= 4 else 'MODERATE' if abs(sig.get('score') or 0) >= 2 else 'WEAK',
             },
-            'recommendation': 'BUY' if ema_9[-1] > ema_21[-1] and rsi[-1] < 70 else 'SELL'
-        }
-        
-        return jsonify(analysis), 200
-    
+            'note': sig.get('note'),
+        }), 200
     except Exception as e:
         return jsonify({'error': str(e)}), 500
 
-@app.route('/api/analysis/correlation', methods=['POST'])
+
+@app.route('/api/analysis/correlation', methods=['GET', 'POST'])
 def get_correlation_analysis():
-    """Get correlation between multiple markets"""
+    """Pearson correlation of recent closes across live assets."""
     try:
-        data = request.get_json()
-        markets = data.get('markets', ['USD/OIL', 'USD/INDEX', 'DYDX'])
-        
-        # Simulated correlation matrix
-        correlations = {
-            'USD/OIL': {'USD/INDEX': 0.65, 'DYDX': 0.12},
-            'USD/INDEX': {'USD/OIL': 0.65, 'DYDX': 0.08},
-            'DYDX': {'USD/OIL': 0.12, 'USD/INDEX': 0.08}
-        }
-        
+        data = request.get_json(silent=True) or {}
+        requested = data.get('markets') or request.args.getlist('markets') or None
+        bundle = market_fetcher.fetch_live_bundle()
+        assets = bundle.get('assets') or {}
+        keys = list(requested) if requested else [k for k, v in assets.items() if len(v.get('closes') or []) >= 10]
+        keys = [k for k in keys if k in assets and len(assets[k].get('closes') or []) >= 10]
+        if len(keys) < 2:
+            return jsonify({
+                'correlations': {},
+                'symbols': keys,
+                'data_source': bundle.get('data_source', 'simulated'),
+                'validated': False,
+                'message': 'Necesitamos al menos 2 series live con historial para correlacion real.',
+                'timestamp': datetime.now().isoformat(),
+            }), 200
+
+        matrix = {}
+        for a in keys:
+            matrix[a] = {}
+            for b in keys:
+                if a == b:
+                    matrix[a][b] = 1.0
+                else:
+                    matrix[a][b] = pearson_correlation(assets[a]['closes'], assets[b]['closes'])
+
         return jsonify({
-            'correlations': correlations,
-            'timestamp': datetime.now().isoformat()
+            'correlations': matrix,
+            'symbols': keys,
+            'method': 'pearson_closes',
+            'data_source': 'live',
+            'validated': False,
+            'note': 'Correlacion de cierres recientes (no garantiza co-movimiento futuro).',
+            'timestamp': datetime.now().isoformat(),
         }), 200
-    
     except Exception as e:
         return jsonify({'error': str(e)}), 500
+
 
 @app.route('/api/analysis/signals', methods=['GET'])
 def get_trading_signals():
-    """Get current trading signals across all markets"""
+    """COMPRA/VENTA/ESPERAR from live RSI/MACD/Bollinger/EMA with Spanish reasons."""
     try:
-        # Generate trading signals
-        signals = {
-            'timestamp': datetime.now().isoformat(),
-            'signals': {
-                'USD/OIL': {
-                    'signal': 'BUY',
-                    'confidence': 0.78,
-                    'reasons': ['RSI < 30 (Oversold)', 'EMA Crossover', 'Volume Increase'],
-                    'target': 80.5,
-                    'stopLoss': 72.0
-                },
-                'USD/INDEX': {
-                    'signal': 'HOLD',
-                    'confidence': 0.55,
-                    'reasons': ['RSI Near 50', 'No Clear Trend'],
-                    'target': 105.0,
-                    'stopLoss': 102.0
-                },
-                'DYDX': {
-                    'signal': 'SELL',
-                    'confidence': 0.72,
-                    'reasons': ['RSI > 70 (Overbought)', 'EMA Divergence'],
-                    'target': 2.8,
-                    'stopLoss': 4.0
-                }
+        bundle = market_fetcher.fetch_live_bundle()
+        payload = build_signals_bundle(bundle.get('assets') or {}, indicators)
+        # Also expose a friendly map with signal/confidence omitted as fake precision
+        friendly = {}
+        for sym, sig in (payload.get('signals') or {}).items():
+            friendly[sym] = {
+                'signal': sig['signal'],
+                'action': sig['action'],
+                'score': sig['score'],
+                'reasons': sig['reasons'],
+                'explanation': sig.get('explanation'),
+                'target': sig.get('target'),
+                'stopLoss': sig.get('stopLoss'),
+                'price': sig.get('price'),
+                'indicators': sig.get('indicators'),
+                'validated': False,
             }
-        }
-        
-        return jsonify(signals), 200
-    
+        return jsonify({
+            'timestamp': payload['timestamp'],
+            'data_source': payload['data_source'],
+            'validated': False,
+            'note': payload.get('note'),
+            'signals': friendly,
+        }), 200
     except Exception as e:
-        return jsonify({'error': str(e)}), 500
+        return jsonify({'error': str(e), 'data_source': 'simulated'}), 500
+
 
 @app.route('/api/performance/summary', methods=['GET'])
 def get_performance_summary():
-    """Get overall portfolio performance summary"""
-    try:
-        # Simulated performance data
-        summary = {
-            'totalValue': 15240.50,
-            'totalGain': 5240.50,
-            'gainPercent': 52.4,
-            'daygain': 235.75,
-            'dayPercent': 1.57,
-            'winningTrades': 12,
-            'losingTrades': 3,
-            'winRate': 80.0,
-            'bestTrade': 450.25,
-            'worstTrade': -125.50,
-            'totalFees': 45.30,
-            'sharpeRatio': 1.85,
-            'maxDrawdown': 12.3
-        }
-        
-        return jsonify(summary), 200
-    
-    except Exception as e:
-        return jsonify({'error': str(e)}), 500
+    """Paper performance is client-side (localStorage). Do not invent broker stats."""
+    return jsonify({
+        'available': False,
+        'data_source': 'client_paper',
+        'validated': False,
+        'message': (
+            'El P&L de paper trading vive en el navegador (localStorage qnv_paper_v1). '
+            'Este endpoint ya no inventa win-rate ni Sharpe. Abre el panel Simulacion en el desk.'
+        ),
+        'totalValue': None,
+        'totalGain': None,
+        'gainPercent': None,
+        'winRate': None,
+        'sharpeRatio': None,
+        'note': 'Sin cifras de precision validadas.',
+        'timestamp': datetime.now().isoformat(),
+    }), 200
+
 
 # ==================== Main ====================
 
