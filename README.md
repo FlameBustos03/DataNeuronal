@@ -77,6 +77,11 @@ cd frontend && CI=true npm test -- --watchAll=false
 - Signals have **no validated precision %**
 - Fundamentals / server “portfolio performance” are intentionally unavailable (no invented PE/Sharpe)
 
+## Dependencies / security
+
+- `npm audit fix` applied without `--force` (CRA/`react-scripts` still reports remaining advisories that need major upgrades — skipped to avoid breaking the desk).
+- Python deps: keep `numpy==1.24.3` for TensorFlow 2.13 compatibility.
+
 ## Rollback
 
 Local tag before auto-improve work: `git checkout pre-autoimprove` (or reset to that tag).
