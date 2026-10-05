@@ -16,7 +16,7 @@
     "backend": "VECLIB_MAXIMUM_THREADS=1 ./venv/bin/python backend/app.py",
     "frontend": "cd frontend && BROWSER=none npm start",
     "test:backend": "./venv/bin/python -m pytest -q",
-    "test:frontend": "cd frontend && CI=true npm test -- --watchAll=false"
+    "test:frontend": "cd frontend && npm test"
   },
   "devDependencies": {
     "ajv": "^8.20.0",
