@@ -21,6 +21,7 @@ import { journalSetup, snapshotNotebook, subscribeNotebook } from '../utils/note
 import { getMarketSession } from '../utils/sessionClock';
 import { calcVolumeProfile } from '../utils/volumeProfile';
 import { ChartSkeleton, StatusBanner } from './common/LoadState';
+import PriceFlash from './common/PriceFlash';
 import { Activity, Bell, CandlestickChart, Network, Wifi, WifiOff, Target, StickyNote, BookOpen, Waves } from 'lucide-react';
 
 const Shell = styled.div`
@@ -44,6 +45,11 @@ const Shell = styled.div`
     height: ${({ $focus }) => ($focus ? '100%' : 'auto')};
     overflow: ${({ $focus }) => ($focus ? 'hidden' : 'auto')};
   }
+
+  @media (max-width: 390px) {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto minmax(260px, 48vh) auto auto;
+  }
 `;
 
 const WatchCol = styled.div`
@@ -59,6 +65,10 @@ const WatchCol = styled.div`
   @media (max-width: 768px) {
     grid-row: auto;
     max-height: 300px;
+  }
+
+  @media (max-width: 390px) {
+    max-height: 200px;
   }
 `;
 
@@ -97,6 +107,13 @@ const SymbolMeta = styled.div`
   min-width: 0;
   flex-wrap: nowrap;
   overflow: hidden;
+
+  @media (max-width: 390px) {
+    flex-wrap: wrap;
+    row-gap: 2px;
+    .last { font-size: 15px; }
+    .chg { font-size: 11px; }
+  }
 
   .sym {
     font-size: 14px;
@@ -146,6 +163,11 @@ const HeadTools = styled.div`
     font-weight: 700;
     white-space: nowrap;
     color: ${({ $open }) => ($open ? 'var(--buy)' : 'var(--warning)')};
+  }
+
+  @media (max-width: 390px) {
+    width: 100%;
+    .sess { display: none; }
   }
 `;
 
@@ -655,11 +677,19 @@ export default function MarketWorkstation({ onOpenTree, onOpenQuant, onOpenFlow,
             <CandlestickChart size={14} color="var(--primary)" />
             <span className="sym">{symbol.symbol}</span>
             <span className="name">{symbol.name}</span>
-            <span className="last">{fmt(price, price < 10 ? 4 : 2)}</span>
-            <span className="chg">
-              {up ? '▲' : '▼'} {up ? '+' : ''}
-              {Number(changePct).toFixed(2)}%
-            </span>
+            <PriceFlash
+              className="last"
+              value={price}
+              tone={up ? 'up' : 'down'}
+              format={(v) => fmt(v, Number(v) < 10 ? 4 : 2)}
+              title="Último precio (flash verde/rojo al cambiar)"
+            />
+            <PriceFlash
+              className="chg"
+              value={changePct}
+              tone={up ? 'up' : 'down'}
+              format={(v) => `${Number(v) >= 0 ? '▲ +' : '▼ '}${Number(v).toFixed(2)}%`}
+            />
             {lastUpdate && (
               <span className="ts">tick {new Date(lastUpdate).toLocaleTimeString()}</span>
             )}

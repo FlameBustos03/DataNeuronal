@@ -4,8 +4,8 @@
 const commonTheme = {
   fonts: {
     family: {
-      primary: "'IBM Plex Sans', 'Segoe UI', sans-serif",
-      mono: "'IBM Plex Mono', 'JetBrains Mono', monospace",
+      primary: "'Inter', 'Segoe UI', system-ui, sans-serif",
+      mono: "'JetBrains Mono', 'IBM Plex Mono', ui-monospace, monospace",
     },
     size: {
       xs: '10px',

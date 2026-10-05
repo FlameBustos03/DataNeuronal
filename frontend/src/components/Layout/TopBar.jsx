@@ -116,6 +116,10 @@ const SearchContainer = styled.div`
   @media (max-width: 640px) {
     display: none;
   }
+
+  @media (max-width: 390px) {
+    display: none;
+  }
 `;
 
 const RightSection = styled.div`
@@ -209,6 +213,12 @@ const LiveFeedBadge = styled.div`
 
   @media (max-width: 520px) {
     .meta { display: none; }
+  }
+
+  @media (max-width: 390px) {
+    padding: 0 6px;
+    font-size: 9px;
+    height: 24px;
   }
 `;
 
