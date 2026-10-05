@@ -142,6 +142,9 @@ export default function TraderChart({
   dataKey = '',
   priceLines = [],
   markers = [],
+  indicatorSeries = null,
+  showEma = true,
+  showBollinger = true,
   interval = '1m',
   onNeedOlder,
   focus = false,
@@ -151,6 +154,11 @@ export default function TraderChart({
   const chartRef = useRef(null);
   const candleRef = useRef(null);
   const volRef = useRef(null);
+  const ema9Ref = useRef(null);
+  const ema21Ref = useRef(null);
+  const bbUpperRef = useRef(null);
+  const bbMidRef = useRef(null);
+  const bbLowerRef = useRef(null);
   const linesRef = useRef([]);
   const firstTimeRef = useRef(null);
   const lastLenRef = useRef(0);
@@ -222,7 +230,7 @@ export default function TraderChart({
       layout: {
         background: { type: ColorType.Solid, color: '#131722' },
         textColor: '#787B86',
-        fontFamily: 'IBM Plex Sans, sans-serif',
+        fontFamily: "Inter, 'JetBrains Mono', sans-serif",
         fontSize: 11,
       },
       grid: {
@@ -283,9 +291,30 @@ export default function TraderChart({
       drawTicks: false,
     });
 
+    const mkLine = (color, width = 1, style = LineStyle.Solid) =>
+      chart.addLineSeries({
+        color,
+        lineWidth: width,
+        lineStyle: style,
+        lastValueVisible: false,
+        priceLineVisible: false,
+        crosshairMarkerVisible: false,
+      });
+
+    const ema9 = mkLine('#2962FF', 2);
+    const ema21 = mkLine('#FF9800', 2);
+    const bbUpper = mkLine('rgba(120,123,134,0.85)', 1, LineStyle.Dashed);
+    const bbMid = mkLine('rgba(120,123,134,0.55)', 1, LineStyle.Dotted);
+    const bbLower = mkLine('rgba(120,123,134,0.85)', 1, LineStyle.Dashed);
+
     chartRef.current = chart;
     candleRef.current = candlesSeries;
     volRef.current = volumeSeries;
+    ema9Ref.current = ema9;
+    ema21Ref.current = ema21;
+    bbUpperRef.current = bbUpper;
+    bbMidRef.current = bbMid;
+    bbLowerRef.current = bbLower;
 
     const onCross = (param) => {
       if (!param?.time || !param.seriesData) {
@@ -333,6 +362,11 @@ export default function TraderChart({
       chartRef.current = null;
       candleRef.current = null;
       volRef.current = null;
+      ema9Ref.current = null;
+      ema21Ref.current = null;
+      bbUpperRef.current = null;
+      bbMidRef.current = null;
+      bbLowerRef.current = null;
       linesRef.current = [];
       firstTimeRef.current = null;
     };
@@ -427,6 +461,30 @@ export default function TraderChart({
     }
   }, [markers]);
 
+  useEffect(() => {
+    const pack = indicatorSeries || {};
+    const apply = (ref, data, visible) => {
+      const s = ref.current;
+      if (!s) return;
+      try {
+        if (!visible || !data?.length) {
+          s.setData([]);
+          s.applyOptions({ visible: false });
+        } else {
+          s.applyOptions({ visible: true });
+          s.setData(data);
+        }
+      } catch {
+        try { s.setData([]); } catch { /* noop */ }
+      }
+    };
+    apply(ema9Ref, pack.ema9, showEma);
+    apply(ema21Ref, pack.ema21, showEma);
+    apply(bbUpperRef, pack.bbUpper, showBollinger);
+    apply(bbMidRef, pack.bbMid, showBollinger);
+    apply(bbLowerRef, pack.bbLower, showBollinger);
+  }, [indicatorSeries, showEma, showBollinger, mapped]);
+
   const last = mapped.ohlc[mapped.ohlc.length - 1];
   const show = hover || last;
   const chg = hover ? hover.chg : last && last.open ? ((last.close - last.open) / last.open) * 100 : 0;
@@ -446,6 +504,13 @@ export default function TraderChart({
             <div className="chg" style={{ color: up ? 'var(--buy)' : 'var(--sell)' }}>
               {up ? '+' : ''}
               {Number(chg).toFixed(2)}% · drag pan · wheel zoom · snap LIVE
+            </div>
+            <div className="hint">
+              {showEma ? 'EMA9 · EMA21' : 'EMA off'}
+              {' · '}
+              {showBollinger ? 'Bollinger' : 'BB off'}
+              {' · '}
+              Vol
             </div>
           </>
         )}

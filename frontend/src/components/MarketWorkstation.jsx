@@ -13,7 +13,7 @@ import { evaluateConfluence } from '../utils/confluence';
 import { publishConfluence } from '../utils/confluenceBus';
 import ConfluenceStrip from './Confluence/ConfluenceStrip';
 import { loadToggles } from '../utils/indicatorToggles';
-import { overlayLines, overlayMarkers } from '../utils/chartView';
+import { overlayLines, overlayMarkers, buildIndicatorSeries } from '../utils/chartView';
 import { armQuickAlert } from '../utils/alertRules';
 import { AlertManager } from '../utils/alerts';
 import { loadDeskWatchlist, upsertWatchSymbol, togglePin, removeWatchSymbol, ensureFavoriteEtfs } from '../utils/deskWatchlist';
@@ -418,7 +418,7 @@ const AlertArmBtn = styled.button`
   }
 `;
 
-const INTERVALS = ['1m', '5m', '15m', '1h', '4h', '1d'];
+const INTERVALS = ['1m', '5m', '1h', '1d', '15m', '4h']; // primary: 1m/5m/1h/1D
 
 function calcRSI(closes, period = 14) {
   if (closes.length < period + 1) return null;
@@ -519,6 +519,8 @@ export default function MarketWorkstation({ onOpenTree, onOpenQuant, onOpenFlow,
   }, [pack, recent, liveTicker?.changePct]);
 
   const [overlayIds, setOverlayIds] = useState(() => loadToggles());
+  const [showEma, setShowEma] = useState(true);
+  const [showBollinger, setShowBollinger] = useState(true);
   useEffect(() => {
     const sync = () => setOverlayIds(loadToggles());
     window.addEventListener('qt:toggles-changed', sync);
@@ -544,6 +546,7 @@ export default function MarketWorkstation({ onOpenTree, onOpenQuant, onOpenFlow,
     if (confluence?.symbol && !confluence.insufficient) publishConfluence(confluence);
   }, [confluence]);
   const priceLines = useMemo(() => overlayLines(advPack), [advPack]);
+  const indicatorSeries = useMemo(() => buildIndicatorSeries(candles), [candles]);
   const chartMarkers = useMemo(
     () => overlayMarkers(advPack, tradeSignal, recent),
     [advPack, tradeSignal, recent]
@@ -733,6 +736,22 @@ export default function MarketWorkstation({ onOpenTree, onOpenQuant, onOpenFlow,
                 );
               })}
             </TfBar>
+            <TfBtn
+              $active={showEma}
+              onClick={() => setShowEma((v) => !v)}
+              title="Overlay EMA 9 / 21"
+              type="button"
+            >
+              EMA
+            </TfBtn>
+            <TfBtn
+              $active={showBollinger}
+              onClick={() => setShowBollinger((v) => !v)}
+              title="Overlay Bollinger Bands"
+              type="button"
+            >
+              BB
+            </TfBtn>
             <ConnChip $tone={tone} title="Honestidad de data: LIVE / DELAYED / DEGRADED">
               {tone === 'live' ? <Wifi /> : <WifiOff />}
               {String(feedQuality || connLabel).split(' · ')[0]}
@@ -788,6 +807,9 @@ export default function MarketWorkstation({ onOpenTree, onOpenQuant, onOpenFlow,
               interval={interval}
               priceLines={priceLines}
               markers={chartMarkers}
+              indicatorSeries={indicatorSeries}
+              showEma={showEma}
+              showBollinger={showBollinger}
               onNeedOlder={loadOlder}
               focus={focusChart}
               onToggleFocus={() => setFocusChart((v) => !v)}

@@ -125,3 +125,55 @@ export function overlayMarkers(advPack, tradeSignal, candles) {
   }
   return markers;
 }
+
+
+/** EMA / Bollinger series aligned to candle times for Lightweight Charts. */
+function emaSeries(closes, period) {
+  const out = new Array(closes.length).fill(null);
+  if (closes.length < period) return out;
+  let sum = 0;
+  for (let i = 0; i < period; i++) sum += closes[i];
+  let prev = sum / period;
+  out[period - 1] = prev;
+  const k = 2 / (period + 1);
+  for (let i = period; i < closes.length; i++) {
+    prev = closes[i] * k + prev * (1 - k);
+    out[i] = prev;
+  }
+  return out;
+}
+
+export function buildIndicatorSeries(candles) {
+  const mapped = mapCandles(candles);
+  const closes = mapped.ohlc.map((b) => b.close);
+  const times = mapped.ohlc.map((b) => b.time);
+  const ema9 = emaSeries(closes, 9);
+  const ema21 = emaSeries(closes, 21);
+  const bbPeriod = 20;
+  const mid = emaSeries(closes, bbPeriod); // use SMA-like via ema for smoothness; true SMA below
+  const sma = new Array(closes.length).fill(null);
+  const upper = new Array(closes.length).fill(null);
+  const lower = new Array(closes.length).fill(null);
+  for (let i = bbPeriod - 1; i < closes.length; i++) {
+    let s = 0;
+    for (let j = i - bbPeriod + 1; j <= i; j++) s += closes[j];
+    const m = s / bbPeriod;
+    let v = 0;
+    for (let j = i - bbPeriod + 1; j <= i; j++) v += (closes[j] - m) ** 2;
+    const sd = Math.sqrt(v / bbPeriod);
+    sma[i] = m;
+    upper[i] = m + 2 * sd;
+    lower[i] = m - 2 * sd;
+  }
+  const pack = (arr) =>
+    times
+      .map((time, i) => (arr[i] == null || !Number.isFinite(arr[i]) ? null : { time, value: arr[i] }))
+      .filter(Boolean);
+  return {
+    ema9: pack(ema9),
+    ema21: pack(ema21),
+    bbMid: pack(sma),
+    bbUpper: pack(upper),
+    bbLower: pack(lower),
+  };
+}
