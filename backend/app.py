@@ -23,6 +23,7 @@ from indicators.technical_indicators import TechnicalIndicators
 from data.market_data import MarketDataFetcher
 from data.live_updates import LiveMarketUpdater
 from analysis.signals import build_asset_signal, build_signals_bundle, pearson_correlation
+from analysis.backtest import walk_forward
 from models.prediction_model import PredictionModel
 from api.neural_tree import NeuralTreeAnalyzer
 
@@ -606,6 +607,41 @@ def get_performance_summary():
         'note': 'Sin cifras de precision validadas.',
         'timestamp': datetime.now().isoformat(),
     }), 200
+
+
+
+@app.route('/api/analysis/backtest', methods=['GET'])
+def get_signal_backtest():
+    """Honest walk-forward of signal rules on live historical closes."""
+    try:
+        symbol = (request.args.get('symbol') or 'BTC').upper()
+        horizon = int(request.args.get('horizon') or 1)
+        bundle = market_fetcher.fetch_live_bundle()
+        assets = bundle.get('assets') or {}
+        # map aliases
+        key = symbol
+        aliases = {'BTCUSD': 'BTC', 'ETHUSD': 'ETH', 'CL=F': 'WTI', 'USDOIL': 'WTI', 'DXY': 'DXY'}
+        key = aliases.get(symbol, symbol)
+        asset = assets.get(key)
+        closes = (asset or {}).get('closes') or []
+        if len(closes) < 40:
+            # try longer yahoo/binance pull
+            if key in ('WTI', 'BRENT', 'DXY'):
+                ticker = {'WTI': 'CL=F', 'BRENT': 'BZ=F', 'DXY': 'DX-Y.NYB'}[key]
+                df = market_fetcher.fetch_historical_data(ticker, period='6mo')
+                if df is not None and not df.empty:
+                    closes = [float(x) for x in df['Close'].tolist()]
+            else:
+                df = market_fetcher.fetch_binance_klines(key, interval='1h', limit=500)
+                if df is not None and not df.empty:
+                    closes = [float(x) for x in df['Close'].tolist()]
+        result = walk_forward(closes, indicators, horizon=max(1, min(horizon, 5)))
+        result['symbol'] = key
+        result['data_source'] = 'live' if closes else 'simulated'
+        result['timestamp'] = datetime.now().isoformat()
+        return jsonify(result), 200
+    except Exception as e:
+        return jsonify({'error': str(e), 'validated': False}), 500
 
 
 # ==================== Main ====================
