@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, memo } from 'react';
 import styled from 'styled-components';
 import { useMarketRegime } from '../../hooks/useMarketRegime';
 import { familyOf, moduleOf, HOTKEY_HINT } from '../../utils/deskMap';
@@ -73,7 +73,7 @@ const RegimeChip = styled.span`
 /**
  * TradingView-style bottom status line — always-on desk telemetry.
  */
-export default function StatusLine({
+function StatusLine({
   connectionStatus = 'checking',
   symbol = '—',
   signal = 'ESPERAR',
@@ -152,3 +152,5 @@ export default function StatusLine({
     </Bar>
   );
 }
+
+export default memo(StatusLine);

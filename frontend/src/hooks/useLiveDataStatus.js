@@ -7,7 +7,7 @@ const API = process.env.REACT_APP_API_URL || 'http://localhost:5001/api';
  * Tracks backend market data_source (live | simulated) and last update time.
  * Polls /market/live (preferred) and falls back to /health.
  */
-export function useLiveDataStatus(pollMs = 8000) {
+export function useLiveDataStatus(pollMs = 10000) {
   const [state, setState] = useState({
     dataSource: 'unknown', // live | simulated | unknown
     lastUpdate: null,
@@ -28,14 +28,21 @@ export function useLiveDataStatus(pollMs = 8000) {
         ws.data_source ||
         data?.data_source ||
         (Object.keys(data?.assets || {}).length ? 'live' : 'simulated');
-      setState({
+      const next = {
         dataSource: src === 'live' ? 'live' : src === 'simulated' ? 'simulated' : 'unknown',
         lastUpdate: ws.timestamp || data?.fetched_at || new Date().toISOString(),
         price: ws.price ?? null,
         symbol: 'CL=F',
         loading: false,
         error: null,
-      });
+      };
+      setState((prev) =>
+        prev.dataSource === next.dataSource &&
+        prev.lastUpdate === next.lastUpdate &&
+        prev.price === next.price
+          ? prev
+          : next
+      );
     } catch (err) {
       if (err?.name === 'CanceledError' || err?.code === 'ERR_CANCELED') return;
       // Fallback: health endpoint
