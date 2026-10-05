@@ -265,14 +265,14 @@ const HistItem = styled.button`
 
 // Only expose rules the live evaluator actually fires (no theater)
 const RULE_TYPES = {
-  price_above: { label: 'Price >', icon: TrendingUp, color: '#089981', live: true },
-  price_below: { label: 'Price <', icon: TrendingDown, color: '#F23645', live: true },
+  price_above: { label: 'Price >', icon: TrendingUp, color: '#26A69A', live: true },
+  price_below: { label: 'Price <', icon: TrendingDown, color: '#EF5350', live: true },
   pct_move: { label: '% move 24h ±', icon: Zap, color: '#FF9800', live: true },
-  breakout: { label: 'Breakout 24h high', icon: TrendingUp, color: '#089981', live: true },
-  breakdown: { label: 'Breakdown 24h low', icon: TrendingDown, color: '#F23645', live: true },
+  breakout: { label: 'Breakout 24h high', icon: TrendingUp, color: '#26A69A', live: true },
+  breakdown: { label: 'Breakdown 24h low', icon: TrendingDown, color: '#EF5350', live: true },
   retest: { label: 'Retest 24h high/low', icon: Activity, color: '#FF9800', live: true },
   rsi_ob: { label: 'RSI ≥ (velas 1h)', icon: Activity, color: '#FF9800', live: true },
-  rsi_os: { label: 'RSI ≤ (velas 1h)', icon: Activity, color: '#089981', live: true },
+  rsi_os: { label: 'RSI ≤ (velas 1h)', icon: Activity, color: '#26A69A', live: true },
   choch: { label: 'CHoCH (velas 1h)', icon: GitBranch, color: '#2962FF', live: true },
   fvg: { label: 'FVG abierto (velas 1h)', icon: Zap, color: '#5B8CFF', live: true },
 };

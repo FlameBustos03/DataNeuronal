@@ -148,7 +148,7 @@ export default function FlowCanvas({
           const zoomK = Math.max(0.9, Math.min(1.2, view.current.zoom));
           const rad = r * zoomK;
           ctx.beginPath();
-          ctx.fillStyle = tr.buy ? 'rgba(8,153,129,0.88)' : 'rgba(242,54,69,0.88)';
+          ctx.fillStyle = tr.buy ? 'rgba(38,166,154,0.88)' : 'rgba(239,83,80,0.88)';
           ctx.arc(x, y, rad, 0, Math.PI * 2);
           ctx.fill();
           ctx.lineWidth = 1.25;
@@ -179,7 +179,7 @@ export default function FlowCanvas({
         if (!px) return;
         const y = yOf(px);
         ctx.setLineDash([3, 3]);
-        ctx.strokeStyle = o.side === 'BUY' ? '#089981' : '#F23645';
+        ctx.strokeStyle = o.side === 'BUY' ? '#26A69A' : '#EF5350';
         ctx.beginPath();
         ctx.moveTo(0, y);
         ctx.lineTo(plotW, y);
@@ -196,7 +196,7 @@ export default function FlowCanvas({
         ctx.stroke();
       }
 
-      ctx.fillStyle = '#787B86';
+      ctx.fillStyle = '#A1A4B0';
       ctx.font = '10px IBM Plex Mono, monospace';
       ctx.textAlign = 'left';
       for (let i = 0; i <= 5; i++) {

@@ -24,7 +24,7 @@ export const ROOMS = [
     id: 'signals',
     label: 'Neural Signals',
     topic: 'Pins del Neural Tree: COMPRA / VENTA con su razón',
-    accent: '#089981',
+    accent: '#26A69A',
   },
   {
     id: 'quant',

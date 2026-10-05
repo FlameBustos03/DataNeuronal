@@ -233,8 +233,8 @@ const Impact = styled.span`
 
 const FALLBACK_COVERS = [
   'linear-gradient(135deg, #14213D, #2962FF)',
-  'linear-gradient(135deg, #1A1E29, #089981)',
-  'linear-gradient(135deg, #1F1B2E, #F23645)',
+  'linear-gradient(135deg, #1A1E29, #26A69A)',
+  'linear-gradient(135deg, #1F1B2E, #EF5350)',
 ];
 
 const CATEGORIES = ['All', 'BTC', 'ETH', 'Oil', 'USD', 'Crypto', 'Trading', 'Market', 'Regulation'];

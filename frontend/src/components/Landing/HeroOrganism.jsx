@@ -72,7 +72,7 @@ const Chrome = styled.div`
     height: 6px;
     border-radius: 50%;
     background: var(--buy);
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--buy) 22%, transparent);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--buy) 16%, transparent);
   }
 `;
 

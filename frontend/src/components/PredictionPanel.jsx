@@ -291,10 +291,10 @@ export default function PredictionPanel({ activeAsset = 'BTCUSD' }) {
           <ResponsiveContainer width="100%" height="100%">
             <ComposedChart data={model.data}>
               <CartesianGrid strokeDasharray="3 3" stroke="rgba(120,123,134,0.12)" />
-              <XAxis dataKey="day" tick={{ fontSize: 10, fill: '#787B86' }} stroke="#2A2E39" />
+              <XAxis dataKey="day" tick={{ fontSize: 10, fill: '#A1A4B0' }} stroke="#2A2E39" />
               <YAxis
                 domain={['auto', 'auto']}
-                tick={{ fontSize: 10, fill: '#787B86' }}
+                tick={{ fontSize: 10, fill: '#A1A4B0' }}
                 stroke="#2A2E39"
                 tickFormatter={(v) => `$${v.toFixed(1)}`}
               />
@@ -310,18 +310,18 @@ export default function PredictionPanel({ activeAsset = 'BTCUSD' }) {
                   return [`$${Number(value).toFixed(2)}`, 'Path'];
                 }}
               />
-              <ReferenceLine y={model.base} stroke="#787B86" strokeDasharray="4 4" />
+              <ReferenceLine y={model.base} stroke="#A1A4B0" strokeDasharray="4 4" />
               <Area
                 dataKey="band"
                 stroke="none"
-                fill={up ? '#089981' : '#F23645'}
+                fill={up ? '#26A69A' : '#EF5350'}
                 fillOpacity={0.14}
               />
               <Line
                 dataKey="price"
-                stroke={up ? '#089981' : '#F23645'}
+                stroke={up ? '#26A69A' : '#EF5350'}
                 strokeWidth={2.5}
-                dot={{ r: 3, fill: up ? '#089981' : '#F23645' }}
+                dot={{ r: 3, fill: up ? '#26A69A' : '#EF5350' }}
               />
             </ComposedChart>
           </ResponsiveContainer>

@@ -8,13 +8,13 @@ import {
   seedFrom,
 } from '../../utils/clipVisual';
 
-const BUY = '#089981';
-const SELL = '#F23645';
+const BUY = '#26A69A';
+const SELL = '#EF5350';
 const BLUE = '#2962FF';
 const BG = '#0B0E11';
 const GRID = 'rgba(42, 46, 57, 0.85)';
 const TXT = '#D1D4DC';
-const MUTED = '#787B86';
+const MUTED = '#A1A4B0';
 
 function rng(seed) {
   let a = seed || 1;

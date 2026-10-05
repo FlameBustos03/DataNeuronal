@@ -341,7 +341,7 @@ export default function IndicatorsPanel({ initialSymbol = 'BTCUSD' }) {
           hollow: { size: '58%' },
           track: { background: '#1E222D' },
           dataLabels: {
-            name: { show: true, fontSize: '10px', color: '#787B86', offsetY: 18 },
+            name: { show: true, fontSize: '10px', color: '#A1A4B0', offsetY: 18 },
             value: {
               show: true,
               fontSize: '24px',
@@ -504,7 +504,7 @@ export default function IndicatorsPanel({ initialSymbol = 'BTCUSD' }) {
                             yaxis: { labels: { show: false } },
                             plotOptions: {
                               candlestick: {
-                                colors: { upward: '#089981', downward: '#F23645' },
+                                colors: { upward: '#26A69A', downward: '#EF5350' },
                               },
                             },
                           }}
@@ -555,7 +555,7 @@ export default function IndicatorsPanel({ initialSymbol = 'BTCUSD' }) {
                 <Chart
                   {...radial(
                     pack.rsi.value,
-                    pack.rsi.value > 70 ? '#F23645' : pack.rsi.value < 30 ? '#089981' : '#2962FF',
+                    pack.rsi.value > 70 ? '#EF5350' : pack.rsi.value < 30 ? '#26A69A' : '#2962FF',
                     'RSI'
                   )}
                   type="radialBar"
@@ -601,7 +601,7 @@ export default function IndicatorsPanel({ initialSymbol = 'BTCUSD' }) {
                 <Chart
                   {...radial(
                     pack.stoch.k,
-                    pack.stoch.k > 80 ? '#F23645' : pack.stoch.k < 20 ? '#089981' : '#FF9800',
+                    pack.stoch.k > 80 ? '#EF5350' : pack.stoch.k < 20 ? '#26A69A' : '#FF9800',
                     'STOCH'
                   )}
                   type="radialBar"

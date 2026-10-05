@@ -100,7 +100,7 @@ export const SUBTREES = [
   {
     id: 'momentum',
     label: 'Momentum',
-    color: '#089981',
+    color: '#26A69A',
     fx: 0.5,
     fy: 0.18,
     kind: 'theme',
@@ -113,7 +113,7 @@ export const SUBTREES = [
   {
     id: 'risk',
     label: 'Riesgo',
-    color: '#F23645',
+    color: '#EF5350',
     fx: 0.5,
     fy: 0.85,
     kind: 'theme',
@@ -145,7 +145,7 @@ export function buildSubtreeGraph(liveStats = {}) {
     type: 'root',
     subtree: 'root',
     size: 36,
-    color: '#F23645',
+    color: '#EF5350',
     value: 0.7,
     fxNorm: 0.5,
     fyNorm: 0.5,

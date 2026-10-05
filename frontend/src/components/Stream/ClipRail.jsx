@@ -54,8 +54,8 @@ const Card = styled.button`
     border-radius: 1px;
     min-height: 10px;
   }
-  .candles i.up { background: #089981; }
-  .candles i.dn { background: #F23645; }
+  .candles i.up { background: #26A69A; }
+  .candles i.dn { background: #EF5350; }
   .pip {
     position: absolute;
     right: 8px;

@@ -183,7 +183,7 @@ const Copy = styled.div`
     height: 7px;
     border-radius: 50%;
     background: var(--buy);
-    box-shadow: 0 0 0 4px color-mix(in srgb, var(--buy) 22%, transparent);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--buy) 18%, transparent);
   }
 
   h1 {

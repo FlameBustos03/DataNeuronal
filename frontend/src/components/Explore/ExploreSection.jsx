@@ -128,10 +128,10 @@ const MOVER_UNIVERSE = ['BTCUSD', 'ETHUSD', 'SOLUSD', 'BNBUSD', 'XRPUSD', 'DOGEU
 
 const JUMP_ACCENT = {
   trade: '#2962FF',
-  intelligence: '#089981',
+  intelligence: '#26A69A',
   analyze: '#9C27B0',
-  live: '#F23645',
-  desk: '#787B86',
+  live: '#EF5350',
+  desk: '#A1A4B0',
 };
 
 const fmtPx = (p) =>

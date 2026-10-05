@@ -164,7 +164,7 @@ const CellBtn = styled.button`
     font-weight: 800;
     font-family: var(--font-family-mono);
     letter-spacing: -0.3px;
-    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.55);
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
   }
 
   .cls {
@@ -180,7 +180,7 @@ const CellBtn = styled.button`
     font-weight: 800;
     font-family: var(--font-family-mono);
     letter-spacing: -0.6px;
-    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.55);
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
   }
 
   .px {

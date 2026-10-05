@@ -26,10 +26,10 @@ Hacer que las burbujas del árbol neural se muevan en tiempo real de acuerdo a c
    ```python
    if market_state['rsi'] > 70:      # Overbought
        updated_node['y'] -= 10        # Mueve ARRIBA
-       updated_node['color'] = '#FF6B6B'  # Rojo
+       updated_node['color'] = '#EF5350'  # Rojo
    elif market_state['rsi'] < 30:    # Oversold
        updated_node['y'] += 10        # Mueve ABAJO
-       updated_node['color'] = '#98D8C8'  # Verde
+       updated_node['color'] = '#26A69A'  # Verde
    ```
 
 4. **Tamaño Dinámico Basado en Volumen**

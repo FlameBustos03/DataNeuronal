@@ -68,7 +68,7 @@ export function mapCandles(candles) {
     vol.push({
       time,
       value: Number(c.v) || 0,
-      color: up ? 'rgba(8,153,129,0.45)' : 'rgba(242,54,69,0.45)',
+      color: up ? 'rgba(38,166,154,0.45)' : 'rgba(239,83,80,0.45)',
     });
   });
   return { ohlc, vol };
@@ -87,7 +87,7 @@ export function overlayLines(advPack) {
     lines.push({
       price: z.mid,
       title: z.kind === 'support' ? 'S' : 'R',
-      color: z.kind === 'support' ? '#089981' : '#F23645',
+      color: z.kind === 'support' ? '#26A69A' : '#EF5350',
     });
   });
   return lines;
@@ -103,7 +103,7 @@ export function overlayMarkers(advPack, tradeSignal, candles) {
       markers.push({
         time,
         position: buy ? 'belowBar' : 'aboveBar',
-        color: buy ? '#089981' : '#F23645',
+        color: buy ? '#26A69A' : '#EF5350',
         shape: buy ? 'arrowUp' : 'arrowDown',
         text: tradeSignal.action,
       });
@@ -117,7 +117,7 @@ export function overlayMarkers(advPack, tradeSignal, candles) {
       markers.push({
         time,
         position: latest.bias === 'bearish' ? 'aboveBar' : 'belowBar',
-        color: latest.bias === 'bearish' ? '#F23645' : latest.bias === 'bullish' ? '#089981' : '#FF9800',
+        color: latest.bias === 'bearish' ? '#EF5350' : latest.bias === 'bullish' ? '#26A69A' : '#FF9800',
         shape: 'circle',
         text: String(latest.name || '').replace('Bull Engulfing', 'Eng').replace('Bear Engulfing', 'Eng'),
       });

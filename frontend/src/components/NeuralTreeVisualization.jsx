@@ -711,7 +711,7 @@ export default function NeuralTreeVisualization({
     const svg = d3.select(svgRef.current);
     const defs = svg.append('defs');
     const glow = defs.append('filter').attr('id', 'qnv-node-glow').attr('x', '-40%').attr('y', '-40%').attr('width', '180%').attr('height', '180%');
-    glow.append('feGaussianBlur').attr('stdDeviation', '2.2').attr('result', 'blur');
+    glow.append('feGaussianBlur').attr('stdDeviation', '0.8').attr('result', 'blur');
     const merge = glow.append('feMerge');
     merge.append('feMergeNode').attr('in', 'blur');
     merge.append('feMergeNode').attr('in', 'SourceGraphic');
@@ -788,8 +788,8 @@ export default function NeuralTreeVisualization({
       .attr('class', (d) => (Math.abs(d.correlation ?? 0) > 0.35 ? 'flow-link' : null))
       .attr('stroke', (d) => {
         const corr = d.correlation ?? 0;
-        if (corr > 0.35) return '#089981';
-        if (corr < -0.35) return '#F23645';
+        if (corr > 0.35) return '#26A69A';
+        if (corr < -0.35) return '#EF5350';
         return 'rgba(120,123,134,0.45)';
       })
       .attr('stroke-width', (d) => 1.1 + (Number(d.strength) || 0) * 2.4)
@@ -812,7 +812,7 @@ export default function NeuralTreeVisualization({
       return 'NEUTRAL';
     };
     const biasFill = (tag) =>
-      tag === 'COMPRA' ? '#089981' : tag === 'VENTA' ? '#F23645' : '#787B86';
+      tag === 'COMPRA' ? '#26A69A' : tag === 'VENTA' ? '#EF5350' : '#A1A4B0';
     const neighborsOf = (id) => {
       const set = new Set([id]);
       connectionsCopy.forEach((l) => {
@@ -831,7 +831,7 @@ export default function NeuralTreeVisualization({
         .attr('class', 'anomaly-ring')
         .attr('r', (d) => radius(d) + 6)
         .attr('fill', 'none')
-        .attr('stroke', '#F23645')
+        .attr('stroke', '#EF5350')
         .attr('stroke-width', 2)
         .attr('stroke-dasharray', '4 3');
     }
@@ -937,10 +937,10 @@ export default function NeuralTreeVisualization({
       .selectAll('text.node-bias')
       .attr('fill', (d) => {
         const pct = stats[d.symbol]?.changePct;
-        if (!Number.isFinite(pct)) return '#787B86';
-        if (pct > 0.15) return '#089981';
-        if (pct < -0.15) return '#F23645';
-        return '#787B86';
+        if (!Number.isFinite(pct)) return '#A1A4B0';
+        if (pct > 0.15) return '#26A69A';
+        if (pct < -0.15) return '#EF5350';
+        return '#A1A4B0';
       })
       .text((d) => {
         if (!d.symbol) return '';
@@ -1005,7 +1005,7 @@ export default function NeuralTreeVisualization({
           Subárboles
         </span>
         <ClusterChip
-          $color="#787B86"
+          $color="#A1A4B0"
           $active={!activeSubtree}
           onClick={() => {
             setActiveSubtree(null);
@@ -1032,7 +1032,7 @@ export default function NeuralTreeVisualization({
           </ClusterChip>
         ))}
         {anomalyCount > 0 && (
-          <ClusterChip $color="#F23645" $active={showAnomalies} onClick={() => setShowAnomalies((v) => !v)}>
+          <ClusterChip $color="#EF5350" $active={showAnomalies} onClick={() => setShowAnomalies((v) => !v)}>
             <AlertTriangle size={11} />
             {anomalyCount} heat
           </ClusterChip>

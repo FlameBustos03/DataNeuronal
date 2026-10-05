@@ -535,8 +535,8 @@ export default function QuantDesk({
               <Waves aria-hidden>
                 <svg viewBox="0 0 800 36" preserveAspectRatio="none">
                   <path d="M0 18 Q50 4 100 18 T200 18 T300 18 T400 18 T500 18 T600 18 T700 18 T800 18" fill="none" stroke="#2962FF" strokeWidth="1.4" />
-                  <path d="M0 22 Q40 10 80 22 T160 22 T240 22 T320 22 T400 22 T480 22 T560 22 T640 22 T720 22 T800 22" fill="none" stroke="#089981" strokeWidth="1" opacity="0.7" />
-                  <path d="M0 26 Q60 32 120 26 T240 26 T360 26 T480 26 T600 26 T720 26 T800 26" fill="none" stroke="#F23645" strokeWidth="1" opacity="0.55" />
+                  <path d="M0 22 Q40 10 80 22 T160 22 T240 22 T320 22 T400 22 T480 22 T560 22 T640 22 T720 22 T800 22" fill="none" stroke="#26A69A" strokeWidth="1" opacity="0.7" />
+                  <path d="M0 26 Q60 32 120 26 T240 26 T360 26 T480 26 T600 26 T720 26 T800 26" fill="none" stroke="#EF5350" strokeWidth="1" opacity="0.55" />
                 </svg>
               </Waves>
               <div style={{ padding: '0 4px 8px' }}>

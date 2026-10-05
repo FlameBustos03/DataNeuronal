@@ -28,7 +28,7 @@ export const AlertManager = {
     toast.success(message, {
       duration,
       position: 'top-right',
-      style: { ...baseStyle, borderColor: 'color-mix(in srgb, #089981 50%, #2A2E39)' },
+      style: { ...baseStyle, borderColor: 'color-mix(in srgb, #26A69A 50%, #2A2E39)' },
     });
   },
 
@@ -36,7 +36,7 @@ export const AlertManager = {
     toast.error(message, {
       duration,
       position: 'top-right',
-      style: { ...baseStyle, borderColor: 'color-mix(in srgb, #F23645 50%, #2A2E39)' },
+      style: { ...baseStyle, borderColor: 'color-mix(in srgb, #EF5350 50%, #2A2E39)' },
     });
   },
 

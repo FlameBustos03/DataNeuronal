@@ -197,7 +197,7 @@ const DomRow = styled.button`
   padding: 1px 4px;
   font-size: 9px;
   font-family: var(--font-family-mono);
-  color: ${({ $side }) => ($side === 'ask' ? '#F23645' : '#089981')};
+  color: ${({ $side }) => ($side === 'ask' ? '#EF5350' : '#26A69A')};
   cursor: pointer;
   text-align: left;
   &:hover { background: rgba(255,255,255,0.04); }
@@ -224,7 +224,7 @@ function ProfileBars({ profile, last }) {
               width: `${Math.max(8, w)}%`,
               height: 3,
               top: `calc(${y}% + 14px)`,
-              background: `linear-gradient(90deg, #089981 ${buyShare}%, #F23645 ${buyShare}%)`,
+              background: `linear-gradient(90deg, #26A69A ${buyShare}%, #EF5350 ${buyShare}%)`,
               opacity: Number.isFinite(last) && Math.abs(p.p - last) / last < 0.0008 ? 1 : 0.75,
             }}
           />
@@ -277,8 +277,8 @@ function CvdPane({ deltas, on }) {
   return (
     <Low $on>
       <svg viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" width="100%" height="100%">
-        <polyline fill="none" stroke="#F23645" strokeWidth="1.4" points={pts} />
-        <text x="8" y="14" fill="#787B86" fontSize="10" fontFamily="IBM Plex Mono, monospace">
+        <polyline fill="none" stroke="#EF5350" strokeWidth="1.4" points={pts} />
+        <text x="8" y="14" fill="#A1A4B0" fontSize="10" fontFamily="IBM Plex Mono, monospace">
           CVD {last ? last.cvd.toFixed(3) : '—'}
         </text>
       </svg>

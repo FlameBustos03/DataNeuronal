@@ -229,7 +229,7 @@ export default function TraderChart({
       height: el.clientHeight,
       layout: {
         background: { type: ColorType.Solid, color: '#131722' },
-        textColor: '#787B86',
+        textColor: '#A1A4B0',
         fontFamily: "Inter, 'JetBrains Mono', sans-serif",
         fontSize: 11,
       },
@@ -269,11 +269,11 @@ export default function TraderChart({
     });
 
     const candlesSeries = chart.addCandlestickSeries({
-      upColor: '#089981',
-      downColor: '#F23645',
+      upColor: '#26A69A',
+      downColor: '#EF5350',
       borderVisible: false,
-      wickUpColor: '#089981',
-      wickDownColor: '#F23645',
+      wickUpColor: '#26A69A',
+      wickDownColor: '#EF5350',
       lastValueVisible: true,
       priceLineVisible: true,
       priceLineColor: '#2962FF',

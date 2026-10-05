@@ -83,13 +83,13 @@ class LiveMarketUpdater:
             if rsi > 70:
                 n["x"] += float(np.random.uniform(-5, 5))
                 n["y"] -= 10
-                n["color"] = "#FF6B6B"
+                n["color"] = "#EF5350"
             elif rsi < 30:
                 n["x"] += float(np.random.uniform(-5, 5))
                 n["y"] += 10
-                n["color"] = "#98D8C8"
+                n["color"] = "#26A69A"
             else:
-                n["color"] = "#4ECDC4"
+                n["color"] = "#5B8CFF"
             volume_factor = volume / 2_500_000 if volume else 1.0
             n["size"] = node["size"] * (0.8 + (volume_factor * 0.4))
             updated.append(n)

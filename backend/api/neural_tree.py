@@ -37,7 +37,7 @@ class NeuralTreeAnalyzer:
             'x': 0,
             'y': 0,
             'size': 50,
-            'color': '#FF6B6B',
+            'color': '#5B8CFF',
             'value': np.random.random()
         })
         node_id += 1
@@ -176,11 +176,11 @@ class NeuralTreeAnalyzer:
     def _get_color_by_type(self, layer):
         """Get color based on layer type"""
         colors = {
-            0: '#FF6B6B',  # Root - Red
-            1: '#4ECDC4',  # Layer 1 - Teal
-            2: '#45B7D1',  # Layer 2 - Blue
-            3: '#FFA07A',  # Layer 3 - Light Orange
-            4: '#98D8C8',  # Layer 4 - Mint
+            0: '#5B8CFF',  # Root — primary (structural, not sell)
+            1: '#2962FF',  # Layer 1
+            2: '#45B7D1',  # Layer 2
+            3: '#FFA07A',  # Layer 3
+            4: '#7E57C2',  # Layer 4 — violet (not buy green)
         }
         return colors.get(layer % 5, '#95A5A6')
     

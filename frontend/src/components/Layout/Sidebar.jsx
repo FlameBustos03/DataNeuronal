@@ -56,7 +56,7 @@ const Conn = styled.div`
     height: 6px;
     border-radius: 50%;
     background: currentColor;
-    box-shadow: 0 0 0 3px color-mix(in srgb, currentColor 18%, transparent);
+    box-shadow: 0 0 0 2px color-mix(in srgb, currentColor 28%, transparent);
   }
 `;
 
@@ -151,7 +151,9 @@ const NavItem = styled.button`
   cursor: pointer;
   position: relative;
   text-align: left;
-  transition: background 120ms ease, color 120ms ease;
+  transition: background 120ms ease, color 120ms ease, box-shadow 120ms ease;
+  box-shadow: ${({ $active }) =>
+    $active ? '0 0 0 1px color-mix(in srgb, var(--primary) 40%, transparent)' : 'none'};
 
   svg {
     width: 16px;

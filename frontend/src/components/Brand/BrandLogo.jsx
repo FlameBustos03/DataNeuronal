@@ -136,8 +136,8 @@ const tokens = {
     lattice: 'var(--primary, #2962FF)',
     spike: 'var(--primary-light, #5B8CFF)',
     apex: 'var(--primary, #2962FF)',
-    buy: 'var(--buy, #089981)',
-    sell: 'var(--sell, #F23645)',
+    buy: 'var(--buy, #26A69A)',
+    sell: 'var(--sell, #EF5350)',
   },
   mono: {
     orbit: 'currentColor',

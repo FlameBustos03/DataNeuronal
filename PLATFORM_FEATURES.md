@@ -79,8 +79,8 @@ Tu sistema ahora cuenta con una **interfaz profesional tipo TradingView/GBM** co
   - 📈 Mercados
 
 - 📊 Análisis de sentimiento:
-  - 🔴 Alcista (Bullish)
-  - 🟢 Bajista (Bearish)
+  - 🟢 Alcista (Bullish) — `#26A69A`
+  - 🔴 Bajista (Bearish) — `#EF5350`
   - 🔵 Neutral
 
 - 📌 Fuentes confiables:
@@ -108,8 +108,8 @@ Tu sistema ahora cuenta con una **interfaz profesional tipo TradingView/GBM** co
 ### Tema Profesional (Dark Mode)
 - **Colores Primarios**:
   - Azul Profesional: `#1E90FF`
-  - Verde Éxito: `#26A69A`
-  - Rojo Peligro: `#EF5350`
+  - Verde Éxito / Alcista / Oversold-buy: `#26A69A`
+  - Rojo Peligro / Bajista / Overbought-sell: `#EF5350`
   - Naranja Advertencia: `#FFA726`
 
 - **Paleta Neutra**:

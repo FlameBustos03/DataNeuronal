@@ -177,11 +177,11 @@ export function calcFibonacci(candles) {
     })),
     ...extensions.slice(0, 2).map((lv) => ({
       y: lv.price,
-      borderColor: 'rgba(8,153,129,0.55)',
+      borderColor: 'rgba(38,166,154,0.55)',
       strokeDashArray: 6,
       label: {
         text: `Ext ${lv.key}`,
-        style: { color: '#089981', background: 'rgba(8,153,129,0.12)', fontSize: '9px' },
+        style: { color: '#26A69A', background: 'rgba(38,166,154,0.12)', fontSize: '9px' },
       },
     })),
   ];
@@ -254,8 +254,8 @@ export function calcSupportResistance(candles, lookback = 60) {
     apexYaxis: top.map((z) => ({
       y: z.lo,
       y2: z.hi,
-      borderColor: z.kind === 'support' ? 'rgba(8,153,129,0.5)' : 'rgba(242,54,69,0.5)',
-      fillColor: z.kind === 'support' ? 'rgba(8,153,129,0.12)' : 'rgba(242,54,69,0.12)',
+      borderColor: z.kind === 'support' ? 'rgba(38,166,154,0.5)' : 'rgba(239,83,80,0.5)',
+      fillColor: z.kind === 'support' ? 'rgba(38,166,154,0.12)' : 'rgba(239,83,80,0.12)',
       label: {
         text: `${z.kind === 'support' ? 'S' : 'R'} ×${z.touches}`,
         style: { fontSize: '9px', color: '#D1D4DC', background: '#1E222D' },
@@ -437,7 +437,7 @@ export function calcCandlestickPatterns(candles) {
       y: m.y,
       marker: {
         size: 4,
-        fillColor: m.bias === 'bullish' ? '#089981' : m.bias === 'bearish' ? '#F23645' : '#FF9800',
+        fillColor: m.bias === 'bullish' ? '#26A69A' : m.bias === 'bearish' ? '#EF5350' : '#FF9800',
         strokeColor: '#131722',
         strokeWidth: 1,
       },
@@ -497,8 +497,8 @@ export function calcFVG(candles) {
     apexYaxis: open.map((g) => ({
       y: g.lo,
       y2: g.hi,
-      borderColor: g.type === 'bullish' ? 'rgba(8,153,129,0.5)' : 'rgba(242,54,69,0.5)',
-      fillColor: g.type === 'bullish' ? 'rgba(8,153,129,0.15)' : 'rgba(242,54,69,0.15)',
+      borderColor: g.type === 'bullish' ? 'rgba(38,166,154,0.5)' : 'rgba(239,83,80,0.5)',
+      fillColor: g.type === 'bullish' ? 'rgba(38,166,154,0.15)' : 'rgba(239,83,80,0.15)',
       label: {
         text: `FVG ${g.type}`,
         style: { fontSize: '9px', background: '#1E222D', color: '#D1D4DC' },
@@ -679,7 +679,7 @@ export function calcCHoCH(candles) {
           {
             x: candles[candles.length - 1].x,
             y: last,
-            marker: { size: 6, fillColor: bias === 'bullish' ? '#089981' : '#F23645', strokeColor: '#fff' },
+            marker: { size: 6, fillColor: bias === 'bullish' ? '#26A69A' : '#EF5350', strokeColor: '#fff' },
             label: { text: 'CHoCH', style: { fontSize: '9px', background: '#1E222D', color: '#D1D4DC' } },
           },
         ]
