@@ -57,6 +57,8 @@ export const MarketAPI = {
   getCorrelation: (markets) => api.post('/analysis/correlation', { markets }),
   getAdvancedAnalysis: (payload) => api.post('/analysis/advanced', payload),
   getPerformanceSummary: () => api.get('/performance/summary'),
+  getBacktest: (symbol = 'BTC', horizon = 1) =>
+    api.get('/analysis/backtest', { params: { symbol, horizon } }),
 };
 
 // ==================== WebSocket Client ====================
