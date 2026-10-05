@@ -6,7 +6,6 @@
   "dependencies": {
     "apexcharts": "^3.44.0",
     "axios": "^1.4.0",
-    "chart.js": "^4.3.0",
     "clsx": "^2.0.0",
     "d3": "^7.8.5",
     "date-fns": "^2.30.0",
@@ -16,15 +15,13 @@
     "lucide-react": "^0.292.0",
     "react": "^18.2.0",
     "react-apexcharts": "^1.4.1",
-    "react-chartjs-2": "^5.2.0",
     "react-dom": "^18.2.0",
     "react-hot-toast": "^2.4.1",
     "react-router-dom": "^6.16.0",
     "react-scripts": "5.0.1",
     "recharts": "^2.7.2",
     "socket.io-client": "^4.7.1",
-    "styled-components": "^6.0.0",
-    "three": "^0.155.0"
+    "styled-components": "^6.0.0"
   },
   "scripts": {
     "start": "react-scripts start",
