@@ -167,6 +167,52 @@ const Status = styled.div`
   }
 `;
 
+
+const LiveFeedBadge = styled.div`
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 8px;
+  border: 1px solid ${({ $live }) =>
+    $live ? 'color-mix(in srgb, var(--buy) 45%, var(--border))' : 'var(--border)'};
+  border-radius: 4px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.2px;
+  color: ${({ $live }) => ($live ? 'var(--buy)' : 'var(--text-muted)')};
+  background: ${({ $live }) =>
+    $live ? 'color-mix(in srgb, var(--buy) 10%, transparent)' : 'transparent'};
+  white-space: nowrap;
+  max-width: 220px;
+
+  .dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    background: currentColor;
+    ${({ $live }) => ($live ? 'animation: livePulse 1.8s ease-in-out infinite;' : 'opacity: 0.55;')}
+  }
+
+  .meta {
+    font-family: var(--font-family-mono);
+    font-weight: 500;
+    color: var(--text-muted);
+    font-size: 9px;
+  }
+
+  @keyframes livePulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.4; transform: scale(0.85); }
+  }
+
+  @media (max-width: 520px) {
+    .meta { display: none; }
+  }
+`;
+
+
 const IconButton = styled.button`
   width: 28px;
   height: 28px;
@@ -215,6 +261,17 @@ const statusCopy = {
   offline: 'OFFLINE',
 };
 
+function formatClock(iso) {
+  if (!iso) return '—';
+  try {
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return '—';
+    return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  } catch {
+    return '—';
+  }
+}
+
 export const TopBar = ({
   onNavigate,
   onSearchSelect,
@@ -231,6 +288,8 @@ export const TopBar = ({
   intelTab,
   symbol,
   onApplyWorkspace,
+  liveDataSource = 'unknown',
+  liveDataUpdatedAt = null,
 }) => {
   const { toggleTheme, isDark } = useThemeContext();
 
@@ -286,6 +345,28 @@ export const TopBar = ({
       </SearchContainer>
 
       <RightSection>
+        <LiveFeedBadge
+          $live={liveDataSource === 'live'}
+          title={
+            liveDataSource === 'live'
+              ? 'Datos de mercado en vivo (Yahoo + Binance). Última actualización del feed del backend.'
+              : liveDataSource === 'simulated'
+              ? 'Fallback simulado — la fuente en vivo no respondió. Precios no son de mercado real.'
+              : 'Estado del feed de mercado desconocido'
+          }
+          aria-label={
+            liveDataSource === 'live'
+              ? 'Fuente de datos: en vivo'
+              : liveDataSource === 'simulated'
+              ? 'Fuente de datos: simulado'
+              : 'Fuente de datos: desconocida'
+          }
+        >
+          <span className="dot" aria-hidden />
+          {liveDataSource === 'live' ? 'En vivo' : liveDataSource === 'simulated' ? 'Simulado' : '…'}
+          <span className="meta">{formatClock(liveDataUpdatedAt)}</span>
+        </LiveFeedBadge>
+
         <Status
           $status={
             connectionStatus === 'LIVE' || connectionStatus === 'live' || connectionStatus === 'online'

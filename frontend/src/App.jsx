@@ -5,6 +5,7 @@ import styled, { createGlobalStyle, keyframes, css, ThemeProvider as StyledTheme
 import { GlobalStyles, getTheme } from './styles/theme';
 import { ThemeProvider, useThemeContext } from './context/ThemeContext';
 import { useConnectionStatus } from './hooks/useConnectionStatus';
+import { useLiveDataStatus } from './hooks/useLiveDataStatus';
 import NotificationManager from './utils/notificationManager';
 
 import TopBar from './components/Layout/TopBar';
@@ -177,6 +178,7 @@ function AppContent() {
   const currentTheme = getTheme(isDark);
   const feed = useConnectionStatus();
   const connectionStatus = feed.status;
+  const liveFeed = useLiveDataStatus(8000);
 
   useEffect(() => {
     if (session) {
@@ -745,6 +747,8 @@ function AppContent() {
             intelTab={intelTab}
             symbol={focusedSymbol}
             onApplyWorkspace={handleApplyWorkspace}
+            liveDataSource={liveFeed.dataSource}
+            liveDataUpdatedAt={liveFeed.lastUpdate}
           />
 
           <MobileOverlay
