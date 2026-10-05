@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# One-command local desk: Flask :5001 + CRA :3000
+# One-command local desk: Flask :5001 + Vite :3000
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 cd "$ROOT"
@@ -32,8 +32,7 @@ cleanup() {
   warn "Stopping…"
   [[ -n "${BACKEND_PID:-}" ]] && kill "$BACKEND_PID" 2>/dev/null || true
   [[ -n "${FRONTEND_PID:-}" ]] && kill "$FRONTEND_PID" 2>/dev/null || true
-  # CRA often spawns children
-  pkill -f "react-scripts start" 2>/dev/null || true
+  pkill -f "vite --port 3000" 2>/dev/null || true
   pkill -f "backend/app.py" 2>/dev/null || true
 }
 trap cleanup EXIT INT TERM
@@ -58,7 +57,7 @@ for i in $(seq 1 40); do
   sleep 0.5
 done
 
-log "Frontend → http://127.0.0.1:3000  (log $FRONTEND_LOG)"
+log "Frontend (Vite) → http://127.0.0.1:3000  (log $FRONTEND_LOG)"
 (
   cd "$ROOT/frontend"
   BROWSER=none npm start
@@ -66,5 +65,4 @@ log "Frontend → http://127.0.0.1:3000  (log $FRONTEND_LOG)"
 FRONTEND_PID=$!
 
 log "Desk starting. Open http://localhost:3000  (Ctrl+C to stop both)"
-# Keep attached so trap runs
 wait

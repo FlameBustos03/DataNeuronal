@@ -40,7 +40,7 @@ Open **http://localhost:3000**
 ./dev.sh
 ```
 
-Starts backend + CRA frontend together (logs under `/tmp/dn-*.log`). Stop with Ctrl+C.
+Starts backend + Vite frontend together (logs under `/tmp/dn-*.log`). Stop with Ctrl+C.
 
 ## Backend API (Flask + Socket.IO · `:5001`)
 
@@ -79,7 +79,7 @@ cd frontend && CI=true npm test -- --watchAll=false
 
 ## Dependencies / security
 
-- Prefer **not** running `npm audit fix` blindly on this npm workspaces + CRA setup — it can remove packages from the root `node_modules` hoisting and break the desk. Remaining CRA advisories need a deliberate `react-scripts` major upgrade (product decision).
+- Prefer **not** running `npm audit fix --force` blindly. Frontend is **Vite** (port 3000); env still accepts `REACT_APP_*` (and optional `VITE_*` aliases). `npm audit` advisory count dropped sharply after leaving `react-scripts`.
 - Python deps: keep `numpy==1.24.3` for TensorFlow 2.13 compatibility.
 
 ## Rollback
