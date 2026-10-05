@@ -777,7 +777,7 @@ function AppContent() {
               onNavigate={handleNavigate}
               onOpenPalette={() => setPaletteOpen(true)}
             />
-            <ContentArea>{renderContent(activeSection)}</ContentArea>
+            <ContentArea id="main-content" tabIndex={-1}>{renderContent(activeSection)}</ContentArea>
             <StatusLine
               connectionStatus={connectionStatus}
               symbol={focusedSymbol}

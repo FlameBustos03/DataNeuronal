@@ -356,6 +356,7 @@ export const TopBar = ({
 
       <RightSection>
         <LiveFeedBadge
+          role="status"
           $live={liveDataSource === 'live'}
           title={
             liveDataSource === 'live'

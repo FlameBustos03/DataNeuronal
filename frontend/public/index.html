@@ -24,9 +24,30 @@
           overflow: hidden;
           -webkit-font-smoothing: antialiased;
         }
+        :focus { outline: none; }
+        :focus-visible {
+          outline: 2px solid #2962FF;
+          outline-offset: 2px;
+        }
+        .skip-link {
+          position: absolute;
+          left: -9999px;
+          top: 0;
+          z-index: 10000;
+          padding: 8px 12px;
+          background: #2962FF;
+          color: #fff;
+          font-weight: 700;
+          font-size: 12px;
+        }
+        .skip-link:focus, .skip-link:focus-visible {
+          left: 8px;
+          top: 8px;
+        }
     </style>
 </head>
 <body>
+    <a class="skip-link" href="#main-content">Saltar al contenido</a>
     <div id="root"></div>
 </body>
 </html>
