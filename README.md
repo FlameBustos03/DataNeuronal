@@ -79,7 +79,7 @@ cd frontend && CI=true npm test -- --watchAll=false
 
 ## Dependencies / security
 
-- `npm audit fix` applied without `--force` (CRA/`react-scripts` still reports remaining advisories that need major upgrades — skipped to avoid breaking the desk).
+- Prefer **not** running `npm audit fix` blindly on this npm workspaces + CRA setup — it can remove packages from the root `node_modules` hoisting and break the desk. Remaining CRA advisories need a deliberate `react-scripts` major upgrade (product decision).
 - Python deps: keep `numpy==1.24.3` for TensorFlow 2.13 compatibility.
 
 ## Rollback
