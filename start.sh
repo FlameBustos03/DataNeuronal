@@ -16,9 +16,9 @@ YELLOW='\033[1;33m'
 NC='\033[0m' # No Color
 
 # Check if port 5000 is in use
-if lsof -Pi :5000 -sTCP:LISTEN -t >/dev/null 2>&1 ; then
-    echo -e "${YELLOW}⚠️  Port 5000 is already in use. Killing existing process...${NC}"
-    lsof -ti:5000 | xargs kill -9 2>/dev/null || true
+if lsof -Pi :5001 -sTCP:LISTEN -t >/dev/null 2>&1 ; then
+    echo -e "${YELLOW}⚠️  Port 5001 is already in use. Killing existing process...${NC}"
+    lsof -ti:5001 | xargs kill -9 2>/dev/null || true
     sleep 1
 fi
 
@@ -59,7 +59,7 @@ echo -e "${GREEN}✅ System started!${NC}"
 echo ""
 echo "📍 Access the application:"
 echo -e "   Frontend:  ${BLUE}http://localhost:3000${NC}"
-echo -e "   Backend:   ${BLUE}http://localhost:5000${NC}"
+echo -e "   Backend:   ${BLUE}http://localhost:5001${NC}"
 echo ""
 echo "📊 Features:"
 echo "   🧠 Live neural tree visualization"

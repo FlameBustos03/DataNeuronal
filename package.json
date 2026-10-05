@@ -7,12 +7,16 @@
     "frontend"
   ],
   "scripts": {
-    "dev": "echo 'Starting Neural Tree - use separate terminals for backend and frontend'",
+    "dev": "bash ./dev.sh",
     "backend:dev": "cd backend && source ../venv/bin/activate && python3 app.py",
     "backend:dev:win": "cd backend && ..\\venv\\Scripts\\activate && python app.py",
     "frontend:dev": "cd frontend && npm start",
     "build": "npm run frontend:build",
-    "frontend:build": "cd frontend && npm run build"
+    "frontend:build": "cd frontend && npm run build",
+    "backend": "VECLIB_MAXIMUM_THREADS=1 ./venv/bin/python backend/app.py",
+    "frontend": "cd frontend && BROWSER=none npm start",
+    "test:backend": "./venv/bin/python -m pytest -q",
+    "test:frontend": "cd frontend && CI=true npm test -- --watchAll=false"
   },
   "devDependencies": {
     "ajv": "^8.20.0",
