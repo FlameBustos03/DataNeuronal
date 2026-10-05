@@ -65,7 +65,7 @@ Starts backend + CRA frontend together (logs under `/tmp/dn-*.log`). Stop with C
 ```bash
 # Backend (network mocked)
 source venv/bin/activate
-pytest -q
+pytest   # uses pytest.ini (pythonpath=backend)
 
 # Frontend unit tests (CI-friendly)
 cd frontend && CI=true npm test -- --watchAll=false
