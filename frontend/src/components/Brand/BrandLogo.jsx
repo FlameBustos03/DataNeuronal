@@ -2,7 +2,7 @@ import React from 'react';
 import styled, { keyframes, css } from 'styled-components';
 
 /**
- * QuantumNeuronalView emblem — "The Collapse"
+ * QuantBoard emblem — "The Collapse"
  *
  * Incomplete orbit  = quantum field (uncollapsed probability, not an atom)
  * Three-node lattice = neural tree reduced to a decision (root + two states)
@@ -223,7 +223,7 @@ export function LogoWordmark({ size = 32, tagline = false, tone = 'color', ...re
   return (
     <Word $size={size} $mono={tone === 'mono'} {...rest}>
       <span className="wordmark">
-        Quantum<em>Neuronal</em>View
+        Quant<em>Board</em>
       </span>
       {tagline && <span className="tagline">Neural Tree · Quant</span>}
     </Word>

@@ -1,4 +1,4 @@
-// QuantumNeuronalView Terminal — TradingView-grade tokens
+// QuantBoard Terminal — TradingView-grade tokens
 // Mood: TradingView density × Neural Tree intelligence (no AI purple glow)
 
 const commonTheme = {

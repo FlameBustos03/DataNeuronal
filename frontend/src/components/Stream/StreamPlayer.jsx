@@ -460,7 +460,7 @@ export default function StreamPlayer({
   };
 
   const share = async () => {
-    const text = `QuantumNeuronalView · Stream ${stream.id} · ${stream.title}`;
+    const text = `QuantBoard · Stream ${stream.id} · ${stream.title}`;
     try {
       await navigator.clipboard.writeText(text);
       AlertManager.success('Enlace interno copiado');
@@ -517,7 +517,7 @@ export default function StreamPlayer({
       {stream.kind === 'news' && (
         <Banner>
           Noticias de mercado en vivo — contexto para operar, no consejo financiero. Mesas propias de
-          QuantumNeuronalView (Macro Wire, Crypto Flash, Earnings Open) — no son partners oficiales de media.
+          QuantBoard (Macro Wire, Crypto Flash, Earnings Open) — no son partners oficiales de media.
         </Banner>
       )}
 

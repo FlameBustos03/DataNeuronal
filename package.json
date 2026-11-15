@@ -1,7 +1,7 @@
 {
-  "name": "data-neuronal",
+  "name": "quant-board",
   "version": "1.0.0",
-  "description": "Neural tree market prediction system with deep learning and technical indicators",
+  "description": "QuantBoard — Neural Tree trading desk",
   "private": true,
   "workspaces": [
     "frontend"

@@ -1,5 +1,5 @@
 /**
- * QuantumNeuronalView — API Reliability Layer
+ * QuantBoard — API Reliability Layer
  * Unified fetch with timeout, retry + backoff, circuit breaker,
  * short TTL cache + stale-while-revalidate.
  *

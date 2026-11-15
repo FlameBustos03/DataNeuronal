@@ -1,5 +1,5 @@
 /**
- * QuantumNeuronalView — Market Broadcast (DEMO LIVE).
+ * QuantBoard — Market Broadcast (DEMO LIVE).
  * No media provider is wired. Local catalog + chat. Never pretend this is a real CDN.
  *
  * TODO(provider): LiveKit / Cloudflare Stream / Mux / IVS
@@ -50,7 +50,7 @@ function seedCatalog() {
     {
       id: 'desk-macro',
       title: 'CPI Watch — duration & DXY',
-      host: 'QNV Macro Wire',
+      host: 'QB Macro Wire',
       hostEmail: 'desk-macro@qnv.local',
       kind: 'news',
       category: 'macro',
@@ -63,7 +63,7 @@ function seedCatalog() {
       headline: 'Front-end yields bid into the print',
       impact: 'Si el core sorprende al alza, duration sufre y el equity espera. No es consejo.',
       urgency: 'BREAKING',
-      description: 'Mesa macro propia de QuantumNeuronalView. Contexto de rates en vivo.',
+      description: 'Mesa macro propia de QuantBoard. Contexto de rates en vivo.',
       privacy: 'public',
       startedAt: now - 18 * 60000,
       signal: 'NEUTRAL',
@@ -71,7 +71,7 @@ function seedCatalog() {
     {
       id: 'desk-crypto',
       title: 'Crypto Flash — BTC liquidity',
-      host: 'QNV Crypto Flash',
+      host: 'QB Crypto Flash',
       hostEmail: 'desk-crypto@qnv.local',
       kind: 'news',
       category: 'crypto',
@@ -84,7 +84,7 @@ function seedCatalog() {
       headline: 'Spot bid absorbs the offer into 80k',
       impact: 'Agresión de compra en tape; vigilar si el wall de asks se recarga.',
       urgency: 'SCHEDULED',
-      description: 'Flash desk crypto. Tape + headlines, marca QNV.',
+      description: 'Flash desk crypto. Tape + headlines, marca QB.',
       privacy: 'public',
       startedAt: now - 42 * 60000,
       signal: 'COMPRA',
@@ -92,7 +92,7 @@ function seedCatalog() {
     {
       id: 'desk-earn',
       title: 'Earnings Open — mega-cap tape',
-      host: 'QNV Earnings Open',
+      host: 'QB Earnings Open',
       hostEmail: 'desk-earn@qnv.local',
       kind: 'news',
       category: 'earnings',
@@ -134,7 +134,7 @@ function seedCatalog() {
     {
       id: 'up-fed',
       title: 'FOMC preview — levels & language',
-      host: 'QNV Macro Wire',
+      host: 'QB Macro Wire',
       hostEmail: 'desk-macro@qnv.local',
       kind: 'news',
       category: 'fed',
@@ -188,7 +188,7 @@ function seedClips() {
       demo: true,
       src: DEMO_CLIP_SRC,
       createdAt: now - 12 * 60000,
-      host: 'QNV Macro Wire',
+      host: 'QB Macro Wire',
       kind: 'news',
       streamTitle: 'CPI Watch — duration & DXY',
     },
@@ -204,7 +204,7 @@ function seedClips() {
       demo: true,
       src: DEMO_CLIP_SRC,
       createdAt: now - 28 * 60000,
-      host: 'QNV Crypto Flash',
+      host: 'QB Crypto Flash',
       kind: 'news',
       streamTitle: 'Crypto Flash — BTC liquidity',
     },

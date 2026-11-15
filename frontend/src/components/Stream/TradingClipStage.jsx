@@ -110,7 +110,7 @@ function drawPip(ctx, { img, x, y, w, h, elapsed, name, role, talking }) {
   ctx.fillText(role, x + 8, py + h - 16);
   ctx.fillStyle = TXT;
   ctx.font = '800 11px IBM Plex Sans, sans-serif';
-  const short = String(name || 'Host').replace(/^QNV\s+/i, '');
+  const short = String(name || 'Host').replace(/^QB\s+/i, '');
   ctx.fillText(short.slice(0, 22), x + 8, py + h - 5);
 }
 
@@ -136,7 +136,7 @@ export default function TradingClipStage({ clip, durationSec = 15, playing = tru
     const base = symbolBase(symbol);
     const bars = buildCandles(seedFrom(`${clip?.id || ''}:${symbol}:${story}`), 46, story, base);
     const title = clip?.title || 'Desk highlight';
-    const host = clip?.host || 'QNV Desk';
+    const host = clip?.host || 'QB Desk';
     const kindTag = clip?.kind === 'news' ? 'NEWS DESK' : clip?.kind === 'education' ? 'EDU DESK' : 'TRADER LIVE';
     const label = storyLabel(story, clip?.kind);
     const last = bars[bars.length - 1];
@@ -189,7 +189,7 @@ export default function TradingClipStage({ clip, durationSec = 15, playing = tru
       ctx.fillRect(0, 0, w, 28);
       ctx.fillStyle = MUTED;
       ctx.font = '700 10px IBM Plex Sans, sans-serif';
-      ctx.fillText('QNV  ·  MARKET CLIP', 12, 18);
+      ctx.fillText('QB  ·  MARKET CLIP', 12, 18);
       ctx.fillStyle = clip?.kind === 'news' ? SELL : BLUE;
       ctx.fillText(kindTag, 148, 18);
       ctx.fillStyle = TXT;

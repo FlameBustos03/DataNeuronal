@@ -260,7 +260,7 @@ export default function DeskPreview({ fill = false, caption = 'Trusted by seriou
   return (
     <Shell $fill={fill} aria-hidden="true">
       <Top>
-        QuantumNeuronalView
+        QuantBoard
         <span className="sym">BTCUSD</span>
         1h
         <span className="live">

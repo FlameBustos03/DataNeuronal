@@ -187,7 +187,7 @@ export default function BroadcastStage({ stream, onPickSymbol }) {
   return (
     <Wrap aria-label="Market broadcast stage">
       <canvas ref={canvasRef} />
-      <Brand>QNV · Market Broadcast</Brand>
+      <Brand>QB · Market Broadcast</Brand>
       <Watermark>DEMO LIVE</Watermark>
       <Overlay>
         <Kicker $urg={stream?.urgency || ''}>

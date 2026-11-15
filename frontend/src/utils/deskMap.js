@@ -17,7 +17,7 @@ import {
 } from 'lucide-react';
 
 /**
- * Single source of truth for QuantumNeuronalView information architecture.
+ * Single source of truth for QuantBoard information architecture.
  * Sidebar, TopBar, Command Palette, ContextRail and StatusLine all read this.
  *
  * Section ids stay stable (main, bubbles, heatmaps, …) so hotkeys, aliases and

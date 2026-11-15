@@ -1,5 +1,5 @@
 /**
- * QuantumNeuronalView — Paper trading engine.
+ * QuantBoard — Paper trading engine.
  * Local, persistent, no broker. Fills against last/bid/ask quotes.
  * Never pretends to be live execution.
  */

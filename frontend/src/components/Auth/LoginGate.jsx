@@ -563,7 +563,7 @@ export default function LoginGate({ onSuccess, initialMode = 'login', onBack }) 
           onSubmit={submit}
           $error={Boolean(error)}
           noValidate
-          aria-label={isRegister ? 'Create QuantumNeuronalView account' : 'Sign in to QuantumNeuronalView'}
+          aria-label={isRegister ? 'Create QuantBoard account' : 'Sign in to QuantBoard'}
         >
           {onBack && (
             <Home type="button" onClick={onBack}>
@@ -740,7 +740,7 @@ export default function LoginGate({ onSuccess, initialMode = 'login', onBack }) 
               </>
             ) : (
               <>
-                New to QuantumNeuronalView?{' '}
+                New to QuantBoard?{' '}
                 <button type="button" onClick={() => switchMode('register')}>
                   Create account
                 </button>

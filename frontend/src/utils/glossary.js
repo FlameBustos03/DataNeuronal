@@ -1,5 +1,5 @@
 /**
- * Metric glossary for QuantumNeuronalView.
+ * Metric glossary for QuantBoard.
  * `status: 'used'` = the desk already computes or shows it.
  * `status: 'possible'` = useful later; not wired yet.
  */

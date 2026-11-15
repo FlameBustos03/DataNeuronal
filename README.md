@@ -1,4 +1,4 @@
-# QuantumNeuronalView · Neural Tree · Quant
+# QuantBoard · Neural Tree · Quant
 
 Local paper trading desk: live crypto (Binance public API), oil/DXY (Yahoo via yfinance), explainable **COMPRA / VENTA / ESPERAR** signals, Neural Tree, confluence, and Lightweight Charts — **not** financial advice and **not** a live broker.
 
@@ -73,22 +73,41 @@ cd frontend && CI=true npm test -- --watchAll=false
 
 ## Walk-forward backtest (descriptive, not a validated edge)
 
-Same COMPRA/VENTA rules as the desk, decided on `closes[:i]` and marked on the next bar. **Cost 5 bps + slippage 5 bps per side (20 bps round-trip)** are subtracted before compounding. Sharpe is **mean / σ of net per-trade returns** (not annualized). Buy & hold is the first-entry → last-exit window with **no** trade costs.
+Same COMPRA/VENTA rules as the desk, decided on `closes[:i]` and marked on the next bar.
 
-Sample run against live closes (`GET /api/analysis/backtest`, 14 Nov 2026). Re-run the endpoint — these numbers move with the tape.
+| Assumption | Default |
+|------------|---------|
+| Commission / side | **10 bps (0.1%)** — Binance-like |
+| Slippage / side | **5 bps** (configurable) |
+| Round-trip | 30 bps (entry + exit) |
+| Risk-free rate | 4% annual |
+| Periods / year | 8760 (hourly crypto) |
 
-| Symbol | Bars | Trades | Cost / side | Slippage / side | Round-trip | Strategy return | Buy & hold | Max drawdown | Sharpe (per trade) |
-|--------|------|--------|-------------|-----------------|------------|-----------------|------------|--------------|--------------------|
-| BTC | 60 | 7 | 5 bps | 5 bps | 20 bps | +1.04% | −5.31% | −0.65% | 0.28 |
-| ETH | 60 | 11 | 5 bps | 5 bps | 20 bps | +1.76% | −7.51% | −1.74% | 0.16 |
+The API and UI report **bruto vs neto** (before/after costs) and **strategy vs buy & hold** on the **same bar window**: return, max drawdown, annualized Sharpe, plus both equity curves.
 
-UI: **Analysis → Backtest** and the QUANT desk panel. No claim of future edge.
+```bash
+curl "http://127.0.0.1:5001/api/analysis/backtest?symbol=BTCUSD&cost_bps=10&slippage_bps=5&risk_free_rate=0.04"
+```
+
+UI: **Analysis → Backtest** and the QUANT desk panel. Numbers move with the tape — re-run the endpoint; no claim of future edge.
+
+Documentación de costos del **14 de noviembre de 2026** (commit original del walk-forward con comisión/slippage): [`4631037`](https://github.com/JBulian09/QuantBoard/commit/4631037).
+
+### LSTM research scaffold
+
+`backend/models/prediction_model.py` is **experimental research only** (not a live predictor). It:
+
+- Fits the scaler **only on the training slice**
+- Saves/loads under `backend/models/artifacts/` (no retrain on predict)
+- Validates with **temporal walk-forward** splits (never random)
+- Reports error **against a naive baseline** (tomorrow = today)
+
+No product UI accuracy claims are published from this model.
 
 ## Important honesty labels
 
 - **Simulación** paper ticket — fills at live prices, P&L in `localStorage` (`qnv_paper_v1`)
 - Signals have **no validated precision %**
-- The oil **LSTM** in `backend/models/` is an **experimental research** scaffold only — not a live predictor, and no accuracy numbers are published from it
 - Fundamentals / invented “portfolio performance” endpoints stay unavailable
 
 ## Dependencies / security

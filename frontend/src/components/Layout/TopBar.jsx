@@ -312,7 +312,7 @@ export const TopBar = ({
           {mobileOpen ? <X /> : <Menu />}
         </MenuButton>
 
-        <Logo onClick={() => onNavigate?.('main')} aria-label="QuantumNeuronalView — Market desk">
+        <Logo onClick={() => onNavigate?.('main')} aria-label="QuantBoard — Market desk">
           <BrandLogo size={26} tagline={false} />
         </Logo>
 

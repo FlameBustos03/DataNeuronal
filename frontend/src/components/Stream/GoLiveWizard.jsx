@@ -151,7 +151,7 @@ export default function GoLiveWizard({ session, onClose, onStarted }) {
           <div>
             <h2 id="golive-title">Start Stream</h2>
             <p>
-              Mesa en vivo de QuantumNeuronalView. Cámara y pantalla son preview local: la audiencia ve el desk DEMO
+              Mesa en vivo de QuantBoard. Cámara y pantalla son preview local: la audiencia ve el desk DEMO
               hasta que haya un provider.
             </p>
           </div>

@@ -135,7 +135,7 @@ export default function ClipPlayer({ clip, onClose, onOpenChart }) {
             </GhostBtn>
           )}
           <Note style={{ margin: 0 }}>
-            Highlight de mesa QNV (velas + tape). Tope {CLIP_MAX_SEC}s. No es el encoder del live.
+            Highlight de mesa QB (velas + tape). Tope {CLIP_MAX_SEC}s. No es el encoder del live.
           </Note>
         </Foot>
       </Sheet>

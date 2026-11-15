@@ -1,5 +1,5 @@
 /**
- * QuantumNeuronalView — Confluence Engine
+ * QuantBoard — Confluence Engine
  * One verdict per symbol: COMPRA / VENTA / ESPERAR / SEÑALES MIXTAS.
  * Chart, Tree, Quant, Analysis, Screener and Alerts consume this — they do not
  * invent a second score.

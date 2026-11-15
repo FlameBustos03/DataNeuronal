@@ -687,7 +687,7 @@ export default function LandingPage({ onEnter, onRegister, onSuccess }) {
           <h2>El Neural Tree es la columna vertebral.</h2>
           <p>
             Cada nodo es un activo. Cada rama, una correlación que se mueve con el tape.
-            No es un grafo decorativo: es cómo QuantumNeuronalView ve el mercado como sistema vivo.
+            No es un grafo decorativo: es cómo QuantBoard ve el mercado como sistema vivo.
           </p>
         </BlockCopy>
         <Mock>
@@ -821,7 +821,7 @@ export default function LandingPage({ onEnter, onRegister, onSuccess }) {
             Risk Disclosure
           </a>
           <div>
-            © QuantumNeuronalView. Paper desk only. Not investment advice. Trading involves
+            © QuantBoard. Paper desk only. Not investment advice. Trading involves
             risk of loss. Market data is labelled LIVE or DELAYED. Tape on this page is
             indicative.
           </div>

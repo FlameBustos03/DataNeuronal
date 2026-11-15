@@ -1,5 +1,5 @@
 /**
- * QuantumNeuronalView — Advanced Indicators Pack
+ * QuantBoard — Advanced Indicators Pack
  * Honest implementations from OHLC candles. Visual-first outputs for
  * Apex annotations + panel tiles. Models documented inline where approximate.
  *

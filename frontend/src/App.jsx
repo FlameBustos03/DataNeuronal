@@ -187,11 +187,11 @@ function AppContent() {
 
   useEffect(() => {
     if (session) {
-      document.title = 'QuantumNeuronalView · Desk';
+      document.title = 'QuantBoard · Desk';
     } else if (gate === 'login') {
-      document.title = 'Sign in · QuantumNeuronalView';
+      document.title = 'Sign in · QuantBoard';
     } else {
-      document.title = 'QuantumNeuronalView · Neural Tree · Quant';
+      document.title = 'QuantBoard · Neural Tree · Quant';
     }
   }, [session, gate]);
 

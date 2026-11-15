@@ -1,5 +1,5 @@
 /**
- * QuantumNeuronalView — Desk Notebook (trade journal).
+ * QuantBoard — Desk Notebook (trade journal).
  * Local, persistent. Never invents PnL. Unique journal of the desk (Chart + Notebook).
  */
 

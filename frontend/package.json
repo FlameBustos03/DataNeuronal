@@ -1,7 +1,7 @@
 {
-  "name": "quantum-neuronal-view",
+  "name": "quant-board",
   "version": "1.0.0",
-  "description": "QuantumNeuronalView — Neural Tree trading desk",
+  "description": "QuantBoard — Neural Tree trading desk",
   "private": true,
   "dependencies": {
     "apexcharts": "^3.44.0",

@@ -1,5 +1,5 @@
 /**
- * Local account store + session for QuantumNeuronalView.
+ * Local account store + session for QuantBoard.
  * Accounts live in localStorage (browser). Passwords are SHA-256 hashed
  * with a per-user salt — never stored in plain text.
  *

@@ -1,5 +1,5 @@
 /**
- * QuantumNeuronalView — Symbol universe across asset classes.
+ * QuantBoard — Symbol universe across asset classes.
  *
  * Data honesty rule: `live` is true only for symbols the app can actually
  * stream (Binance public API, no key). Equities/ETFs use delayed Yahoo

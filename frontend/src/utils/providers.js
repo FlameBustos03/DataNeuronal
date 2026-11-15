@@ -1,5 +1,5 @@
 /**
- * Provider policy for QuantumNeuronalView.
+ * Provider policy for QuantBoard.
  *
  * KEEP vs MIGRATE (2026 research):
  * - Binance public REST/WS: KEEP. No key, real klines + L2, multi-host fallback.
@@ -41,7 +41,7 @@ export const PROVIDERS = [
   },
   {
     id: 'backend',
-    label: 'QNV Flask',
+    label: 'QB Flask',
     role: 'Health · news RSS · tree seed',
     auth: 'local',
     badge: 'LOCAL',

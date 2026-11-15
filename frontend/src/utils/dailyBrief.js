@@ -8,7 +8,7 @@ import { listConfluence } from './confluenceBus';
 import { filterCalendar } from './calendarFeed';
 
 export const BRIEF_DISCLAIMER =
-  'Modelo interno de QuantumNeuronalView. No es predicción garantizada ni consejo financiero.';
+  'Modelo interno de QuantBoard. No es predicción garantizada ni consejo financiero.';
 
 export function buildDailyBrief({
   stats = {},

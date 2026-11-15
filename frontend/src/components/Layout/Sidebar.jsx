@@ -259,7 +259,7 @@ export const Sidebar = ({
       <Foot $collapsed={collapsed}>
         <BrandIcon size={16} />
         <span>
-          <b>QuantumNeuronalView</b>
+          <b>QuantBoard</b>
           <br />
           Trade → Analyze → Desk · paper
         </span>

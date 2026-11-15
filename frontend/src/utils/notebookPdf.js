@@ -50,7 +50,7 @@ function footer(doc, pageW, pageH, page, pages) {
   doc.line(18, pageH - 14, pageW - 18, pageH - 14);
   doc.setFontSize(8);
   doc.setTextColor(...MUTED);
-  doc.text('QuantumNeuronalView · Desk Notebook · uso interno del trader', 18, pageH - 8);
+  doc.text('QuantBoard · Desk Notebook · uso interno del trader', 18, pageH - 8);
   doc.text(`${page} / ${pages}`, pageW - 18, pageH - 8, { align: 'right' });
 }
 
@@ -70,7 +70,7 @@ export async function exportNotebookPdf({
   const bullets = whyBullets(entries, 5);
   const generated = new Date();
   const ymd = generated.toISOString().slice(0, 10);
-  const filename = `QuantumNeuronalView_Notebook_${ymd}.pdf`;
+  const filename = `QuantBoard_Notebook_${ymd}.pdf`;
 
   const doc = new jsPDF({ unit: 'mm', format: 'a4' });
   const pageW = doc.internal.pageSize.getWidth();
@@ -91,7 +91,7 @@ export async function exportNotebookPdf({
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(11);
   doc.setTextColor(...BLUE);
-  doc.text('QUANTUMNEURONALVIEW', 18, 28);
+  doc.text('QUANTBOARD', 18, 28);
   doc.setFontSize(22);
   doc.setTextColor(...INK);
   doc.text('Trading Performance Report', 18, 42);
@@ -307,7 +307,7 @@ export async function exportNotebookPdf({
   doc.setTextColor(...MUTED);
   wrap(
     doc,
-    'Disclaimer: este documento es un reporte interno del trader. No constituye consejo financiero, oferta ni recomendación de inversión. Las cifras reflejan únicamente las anotaciones del Notebook de QuantumNeuronalView (paper o live según declare el operador).',
+    'Disclaimer: este documento es un reporte interno del trader. No constituye consejo financiero, oferta ni recomendación de inversión. Las cifras reflejan únicamente las anotaciones del Notebook de QuantBoard (paper o live según declare el operador).',
     22,
     pageH - 42,
     pageW - 44,
