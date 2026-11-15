@@ -1,6 +1,6 @@
 """
 Main Flask Application - Neural Tree Market Prediction System
-Handles market data, technical indicators, predictions, and neural tree correlations
+Handles market data, technical indicators, and neural tree correlations
 """
 
 import os
@@ -360,14 +360,18 @@ def get_live_bundle():
 
 @app.route('/api/market/predictions', methods=['GET'])
 def get_predictions():
-    """Get market predictions using deep learning model"""
+    """Experimental research stub — not a live forecast endpoint."""
     try:
         market = request.args.get('market', '')
         return jsonify({
             'market': market,
             'source': 'unavailable',
             'predictions': [],
-            'reason': 'El modelo LSTM de petróleo no aplica a este desk. El Forecast del front usa velas LIVE del símbolo.',
+            'reason': (
+                'El LSTM de petróleo es un modelo experimental de investigación y no está '
+                'conectado a este desk. El Forecast del front usa velas LIVE + indicadores '
+                'del símbolo activo — sin claim de predicción.'
+            ),
             'generated_at': datetime.now().isoformat(),
         }), 200
 
@@ -652,7 +656,15 @@ def get_signal_backtest():
                 df = market_fetcher.fetch_binance_klines(key, interval='1h', limit=500)
                 if df is not None and not df.empty:
                     closes = [float(x) for x in df['Close'].tolist()]
-        result = walk_forward(closes, indicators, horizon=max(1, min(horizon, 5)))
+        cost_bps = float(request.args.get('cost_bps') or 5)
+        slippage_bps = float(request.args.get('slippage_bps') or 5)
+        result = walk_forward(
+            closes,
+            indicators,
+            horizon=max(1, min(horizon, 5)),
+            cost_bps=max(0.0, cost_bps),
+            slippage_bps=max(0.0, slippage_bps),
+        )
         result['symbol'] = key
         result['data_source'] = 'live' if closes else 'simulated'
         result['timestamp'] = datetime.now().isoformat()
@@ -664,7 +676,7 @@ def get_signal_backtest():
 # ==================== Main ====================
 
 if __name__ == '__main__':
-    print("🚀 Neural Tree Market Prediction System Starting...")
+    print("🚀 QuantumNeuronalView desk backend starting...")
     print("📡 Backend running on http://localhost:5001")
     print("💡 Live market: Yahoo (WTI/Brent/DXY) + Binance public REST; sim fallback.")
     start_market_updates()

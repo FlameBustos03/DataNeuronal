@@ -110,6 +110,35 @@ const Err = styled.div`
   padding: 8px 0;
 `;
 
+const Table = styled.table`
+  width: 100%;
+  border-collapse: collapse;
+  margin: 8px 0 4px;
+  font-size: 11px;
+
+  th, td {
+    text-align: left;
+    padding: 6px 8px;
+    border-bottom: 1px solid var(--border);
+    font-variant-numeric: tabular-nums;
+  }
+  th {
+    font-size: 9px;
+    font-weight: 800;
+    letter-spacing: 0.4px;
+    text-transform: uppercase;
+    color: var(--text-muted);
+  }
+  td.num { text-align: right; }
+  td.up { color: var(--buy); font-weight: 700; }
+  td.down { color: var(--sell); font-weight: 700; }
+`;
+
+function toneClass(v) {
+  const n = Number(v);
+  if (!Number.isFinite(n) || n === 0) return 'num';
+  return n > 0 ? 'num up' : 'num down';
+}
 
 export default function BacktestPanel({ symbol = 'BTCUSD' }) {
   const [data, setData] = useState(null);
@@ -121,7 +150,7 @@ export default function BacktestPanel({ symbol = 'BTCUSD' }) {
     setError('');
     try {
       const res = await fetch(
-        `${API}/analysis/backtest?symbol=${encodeURIComponent(symbol)}&horizon=1`,
+        `${API}/analysis/backtest?symbol=${encodeURIComponent(symbol)}&horizon=1&cost_bps=5&slippage_bps=5`,
         { signal: AbortSignal.timeout?.(25000) }
       );
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -168,6 +197,53 @@ export default function BacktestPanel({ symbol = 'BTCUSD' }) {
 
       {data?.available && data.trades > 0 && (
         <>
+          <Table aria-label="Walk-forward results">
+            <thead>
+              <tr>
+                <th>Métrica</th>
+                <th className="num">Valor</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Costo / lado</td>
+                <td className="num">{Number(data.cost_bps ?? 5)} bps</td>
+              </tr>
+              <tr>
+                <td>Slippage / lado</td>
+                <td className="num">{Number(data.slippage_bps ?? 5)} bps</td>
+              </tr>
+              <tr>
+                <td>Round-trip</td>
+                <td className="num">{Number(data.round_trip_cost_bps ?? 20)} bps</td>
+              </tr>
+              <tr>
+                <td>Strategy return</td>
+                <td className={toneClass(data.strategy_return)}>{pct(data.strategy_return)}</td>
+              </tr>
+              <tr>
+                <td>Buy &amp; hold</td>
+                <td className={toneClass(data.buy_hold_return)}>{pct(data.buy_hold_return)}</td>
+              </tr>
+              <tr>
+                <td>Max drawdown</td>
+                <td className="num down">{pct(data.max_drawdown)}</td>
+              </tr>
+              <tr>
+                <td>Sharpe (por trade)</td>
+                <td className="num">
+                  {data.sharpe == null ? '—' : Number(data.sharpe).toFixed(2)}
+                </td>
+              </tr>
+              <tr>
+                <td>Trades · bars</td>
+                <td className="num">
+                  {data.trades} · {data.bars}
+                </td>
+              </tr>
+            </tbody>
+          </Table>
+
           <Metrics>
             <Metric $tone={toneOf(data.strategy_return)}>
               <div className="k">Strategy</div>
@@ -184,16 +260,16 @@ export default function BacktestPanel({ symbol = 'BTCUSD' }) {
               </div>
             </Metric>
             <Metric>
-              <div className="k">Win rate</div>
-              <div className="v">{((data.hit_rate || 0) * 100).toFixed(1)}%</div>
+              <div className="k">Sharpe</div>
+              <div className="v">{data.sharpe == null ? '—' : Number(data.sharpe).toFixed(2)}</div>
+            </Metric>
+            <Metric>
+              <div className="k">Cost+slip RT</div>
+              <div className="v">{Number(data.round_trip_cost_bps ?? 20)} bps</div>
             </Metric>
             <Metric>
               <div className="k">Trades</div>
               <div className="v">{data.trades}</div>
-            </Metric>
-            <Metric>
-              <div className="k">Bars</div>
-              <div className="v">{data.bars}</div>
             </Metric>
           </Metrics>
 

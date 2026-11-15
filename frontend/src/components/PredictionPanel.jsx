@@ -195,7 +195,7 @@ export default function PredictionPanel({ activeAsset = 'BTCUSD' }) {
         </Head>
         <StatusBanner
           tone="warn"
-          message="No hay forecast para este símbolo. El modelo LSTM de petróleo se apagó — no inventamos una serie DEMO. Abre un par LIVE (BTC, ETH…) para el path de velas + indicadores."
+          message="No hay forecast para este símbolo. El LSTM de petróleo es solo un modelo experimental de investigación y no está conectado aquí — no inventamos una serie DEMO. Abre un par LIVE (BTC, ETH…) para el path de velas + indicadores."
         />
       </Wrap>
     );

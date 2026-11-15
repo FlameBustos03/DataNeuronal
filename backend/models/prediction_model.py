@@ -1,6 +1,9 @@
 """
-Prediction Model Module
-Uses LSTM and other neural networks for market prediction
+Experimental research module: optional LSTM scaffolding for time-series study.
+
+Not used as a live market predictor in the desk. The Forecast UI builds paths from
+LIVE candles + technical indicators. This file remains for offline research only —
+no accuracy or performance claims are published from this model.
 """
 
 import numpy as np
@@ -11,7 +14,7 @@ import warnings
 warnings.filterwarnings('ignore')
 
 class PredictionModel:
-    """Deep learning model for market prediction"""
+    """Optional LSTM scaffolding for research — not a production forecast."""
     
     def __init__(self):
         self.model = None
@@ -21,13 +24,13 @@ class PredictionModel:
     
     def create_lstm_model(self, lookback=60):
         """
-        Create LSTM model for time series prediction
+        Build an LSTM stack for experimental offline study.
         
         Args:
             lookback: Number of historical periods to use
         
         Returns:
-            Keras model
+            Keras model, or None if TensorFlow is unavailable
         """
         try:
             from tensorflow import keras
@@ -47,11 +50,11 @@ class PredictionModel:
             return model
         
         except ImportError:
-            print("⚠️ TensorFlow not available. Using simple forecast model.")
+            print("TensorFlow not available. LSTM research model skipped.")
             return None
     
     def prepare_sequences(self, data, lookback=60):
-        """Prepare sequences for LSTM"""
+        """Prepare sequences for LSTM research runs."""
         X, y = [], []
         for i in range(len(data) - lookback):
             X.append(data[i:i + lookback])
@@ -60,7 +63,9 @@ class PredictionModel:
     
     def train(self, historical_data, epochs=50, batch_size=32):
         """
-        Train the prediction model
+        Fit the research model on a price series (offline only).
+        
+        Does not expose accuracy claims to the desk UI.
         
         Args:
             historical_data: Historical price data
@@ -85,24 +90,23 @@ class PredictionModel:
                 X = X.reshape((X.shape[0], X.shape[1], 1))
                 self.model.fit(X, y, epochs=epochs, batch_size=batch_size, verbose=0)
                 self.is_trained = True
-                print("✅ Model trained successfully")
             else:
                 self.is_trained = False
         
         except Exception as e:
-            print(f"Error training model: {str(e)}")
+            print(f"Error training research model: {str(e)}")
             self.is_trained = False
     
     def predict(self, historical_data, days_ahead=7):
         """
-        Make predictions for future days
+        Research-only forward pass. Prefer LIVE candle + indicator paths in the UI.
         
         Args:
             historical_data: Historical price data
-            days_ahead: Number of days to predict
+            days_ahead: Number of steps to project
         
         Returns:
-            list: Predicted prices
+            list: Research series values (not a published prediction)
         """
         try:
             prices = historical_data['Close'].values.reshape(-1, 1)
@@ -114,12 +118,11 @@ class PredictionModel:
             
             scaled_prices = self.scaler.transform(prices)
             
-            # Use last lookback period for prediction
+            # Use last lookback period for the research forward pass
             current_sequence = scaled_prices[-self.lookback:].reshape(1, self.lookback, 1)
             predictions = []
             
             if self.model is not None and self.is_trained:
-                # LSTM predictions
                 for _ in range(days_ahead):
                     next_pred = self.model.predict(current_sequence, verbose=0)
                     predictions.append(next_pred[0, 0])
@@ -128,7 +131,7 @@ class PredictionModel:
                     current_sequence = np.append(current_sequence[0, 1:], [[next_pred[0, 0]]], axis=0)
                     current_sequence = current_sequence.reshape(1, self.lookback, 1)
             else:
-                # Simple exponential smoothing fallback
+                # Simple exponential smoothing fallback for offline experiments
                 alpha = 0.3
                 last_value = scaled_prices[-1, 0]
                 
@@ -137,21 +140,20 @@ class PredictionModel:
                     predictions.append(next_pred)
                     last_value = next_pred
             
-            # Denormalize predictions
+            # Denormalize
             predictions = np.array(predictions).reshape(-1, 1)
             predictions = self.scaler.inverse_transform(predictions)
             
             return predictions.flatten().tolist()
         
         except Exception as e:
-            print(f"Error making predictions: {str(e)}")
-            # Return simple trend continuation
+            print(f"Error in research forward pass: {str(e)}")
             last_price = historical_data['Close'].iloc[-1]
             avg_change = historical_data['Close'].pct_change().tail(5).mean()
             return [last_price * (1 + avg_change) ** (i + 1) for i in range(days_ahead)]
     
     def get_confidence_interval(self, historical_data, predictions, confidence=0.95):
-        """Calculate confidence interval for predictions"""
+        """Research helper: band around a series from historical return vol."""
         try:
             returns = historical_data['Close'].pct_change().dropna()
             std_error = returns.std()
@@ -164,5 +166,5 @@ class PredictionModel:
             return lower, predictions, upper
         
         except Exception as e:
-            print(f"Error calculating confidence interval: {str(e)}")
+            print(f"Error calculating research band: {str(e)}")
             return predictions, predictions, predictions

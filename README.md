@@ -71,16 +71,30 @@ pytest   # uses pytest.ini (pythonpath=backend)
 cd frontend && CI=true npm test -- --watchAll=false
 ```
 
+## Walk-forward backtest (descriptive, not a validated edge)
+
+Same COMPRA/VENTA rules as the desk, decided on `closes[:i]` and marked on the next bar. **Cost 5 bps + slippage 5 bps per side (20 bps round-trip)** are subtracted before compounding. Sharpe is **mean / σ of net per-trade returns** (not annualized). Buy & hold is the first-entry → last-exit window with **no** trade costs.
+
+Sample run against live closes (`GET /api/analysis/backtest`, 14 Nov 2026). Re-run the endpoint — these numbers move with the tape.
+
+| Symbol | Bars | Trades | Cost / side | Slippage / side | Round-trip | Strategy return | Buy & hold | Max drawdown | Sharpe (per trade) |
+|--------|------|--------|-------------|-----------------|------------|-----------------|------------|--------------|--------------------|
+| BTC | 60 | 7 | 5 bps | 5 bps | 20 bps | +1.04% | −5.31% | −0.65% | 0.28 |
+| ETH | 60 | 11 | 5 bps | 5 bps | 20 bps | +1.76% | −7.51% | −1.74% | 0.16 |
+
+UI: **Analysis → Backtest** and the QUANT desk panel. No claim of future edge.
+
 ## Important honesty labels
 
 - **Simulación** paper ticket — fills at live prices, P&L in `localStorage` (`qnv_paper_v1`)
 - Signals have **no validated precision %**
-- Fundamentals / server “portfolio performance” are intentionally unavailable (no invented PE/Sharpe)
+- The oil **LSTM** in `backend/models/` is an **experimental research** scaffold only — not a live predictor, and no accuracy numbers are published from it
+- Fundamentals / invented “portfolio performance” endpoints stay unavailable
 
 ## Dependencies / security
 
 - Prefer **not** running `npm audit fix --force` blindly. Frontend is **Vite** (port 3000); env still accepts `REACT_APP_*` (and optional `VITE_*` aliases). `npm audit` advisory count dropped sharply after leaving `react-scripts`.
-- Python deps: keep `numpy==1.24.3` for TensorFlow 2.13 compatibility.
+- Python deps: keep `numpy==1.24.3` for TensorFlow 2.13 compatibility (research LSTM only).
 
 ## Rollback
 

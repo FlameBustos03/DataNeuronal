@@ -15,9 +15,11 @@ import {
   BookOpen,
   Play,
   Grid3x3,
+  FlaskConical,
 } from 'lucide-react';
 import IndicatorsPanel from '../Indicators/IndicatorsPanel';
 import PredictionPanel from '../PredictionPanel';
+import BacktestPanel from '../Quant/BacktestPanel';
 import { StructurePanel, ConfluencePanel, VolatilityPanel, SessionPanel, PatternPanel } from './panels';
 import SessionReplay from './SessionReplay';
 import CorrelationPanel from './CorrelationPanel';
@@ -34,6 +36,7 @@ const TABS = [
   { id: 'indicators', label: 'Indicators', icon: Activity, blurb: 'Panel visual de indicadores' },
   { id: 'structure', label: 'Market Structure', icon: Layers, blurb: 'HH/HL, CHoCH, BOS y swings' },
   { id: 'confluence', label: 'Confluence Desk', icon: Target, blurb: 'Veredicto con razones' },
+  { id: 'backtest', label: 'Backtest', icon: FlaskConical, blurb: 'Walk-forward con costos, slippage y buy & hold' },
   { id: 'volatility', label: 'Volatility & Risk', icon: ShieldAlert, blurb: 'ATR, régimen, drawdown' },
   { id: 'session', label: 'Session Analytics', icon: Clock, blurb: 'Rango, VWAP y volumen' },
   { id: 'patterns', label: 'Pattern Scanner', icon: Scan, blurb: 'Breakout, FVG, velas, armónicos' },
@@ -116,7 +119,7 @@ export default function AnalysisWorkspace({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const needsCandles = !['forecast', 'indicators', 'rotation'].includes(tab);
+  const needsCandles = !['forecast', 'indicators', 'rotation', 'backtest'].includes(tab);
   const live = isLiveSymbol(symbol);
   const { candles, status, error, retry } = useLiveCandles(
     needsCandles && live ? symbol : null,
@@ -155,6 +158,13 @@ export default function AnalysisWorkspace({
       return (
         <Body>
           <CorrelationPanel stats={stats} onPickSymbol={pickSymbol} onOpenTree={onOpenTree} />
+        </Body>
+      );
+    }
+    if (tab === 'backtest') {
+      return (
+        <Body>
+          <BacktestPanel symbol={symbol} />
         </Body>
       );
     }
