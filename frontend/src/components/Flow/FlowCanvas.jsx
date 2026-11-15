@@ -1,13 +1,14 @@
 import React, { useEffect, useRef, useState } from 'react';
 import styled from 'styled-components';
 import { formatLocalTime } from '../../utils/localTime';
+import { useThemeContext } from '../../context/ThemeContext';
 
 const Wrap = styled.div`
   position: relative;
   flex: 1;
   min-width: 0;
   min-height: 0;
-  background: #070b12;
+  background: var(--background);
   overflow: hidden;
 `;
 
@@ -26,11 +27,29 @@ const Hud = styled.div`
   pointer-events: none;
   font-family: var(--font-family-mono);
   font-size: 11px;
-  color: #d1d4dc;
-  text-shadow: 0 1px 2px #070b12;
+  color: var(--text);
 
-  .muted { color: #787b86; }
+  .muted { color: var(--text-muted); }
 `;
+
+function flowPaint(isDark) {
+  if (isDark) {
+    return {
+      bg: '#131722',
+      grid: 'rgba(42,46,57,0.9)',
+      axis: '#D1D4DC',
+      highlight: 'rgba(255,255,255,0.4)',
+      badgeText: '#ffffff',
+    };
+  }
+  return {
+    bg: '#FFFFFF',
+    grid: 'rgba(214,218,227,0.95)',
+    axis: '#131722',
+    highlight: 'rgba(19,23,34,0.28)',
+    badgeText: '#ffffff',
+  };
+}
 
 function heatColor(t) {
   const x = Math.max(0, Math.min(1, t));
@@ -63,6 +82,9 @@ export default function FlowCanvas({
   const view = useRef({ zoom: 1, pan: 0, yOff: 0 });
   const [hud, setHud] = useState(null);
   const [dragging, setDragging] = useState(false);
+  const { isDark } = useThemeContext();
+  const paintRef = useRef(flowPaint(isDark));
+  paintRef.current = flowPaint(isDark);
 
   useEffect(() => {
     const canvas = hostRef.current;
@@ -81,7 +103,8 @@ export default function FlowCanvas({
         canvas.height = Math.floor(h * dpr);
       }
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.fillStyle = '#070b12';
+      const paint = paintRef.current;
+      ctx.fillStyle = paint.bg;
       ctx.fillRect(0, 0, w, h);
 
       const padR = 58;
@@ -127,7 +150,7 @@ export default function FlowCanvas({
         });
       }
 
-      ctx.strokeStyle = 'rgba(42,46,57,0.85)';
+      ctx.strokeStyle = paint.grid;
       ctx.lineWidth = 1;
       for (let i = 1; i < 6; i++) {
         const y = (plotH / 6) * i;
@@ -169,7 +192,7 @@ export default function FlowCanvas({
         ctx.setLineDash([]);
         ctx.fillStyle = '#2962FF';
         ctx.fillRect(plotW, y - 8, padR, 16);
-        ctx.fillStyle = '#fff';
+        ctx.fillStyle = paint.badgeText;
         ctx.font = '10px IBM Plex Mono, monospace';
         ctx.textAlign = 'center';
         ctx.fillText(last >= 100 ? last.toFixed(1) : last.toFixed(last >= 10 ? 2 : 4), plotW + padR / 2, y + 3);
@@ -190,14 +213,14 @@ export default function FlowCanvas({
 
       if (Number.isFinite(highlightPrice)) {
         const y = yOf(highlightPrice);
-        ctx.strokeStyle = 'rgba(255,255,255,0.45)';
+        ctx.strokeStyle = paint.highlight;
         ctx.beginPath();
         ctx.moveTo(0, y);
         ctx.lineTo(plotW, y);
         ctx.stroke();
       }
 
-      ctx.fillStyle = '#A1A4B0';
+      ctx.fillStyle = paint.axis;
       ctx.font = '10px IBM Plex Mono, monospace';
       ctx.textAlign = 'left';
       for (let i = 0; i <= 5; i++) {
@@ -228,7 +251,7 @@ export default function FlowCanvas({
       cancelAnimationFrame(raf);
       canvas.removeEventListener('wheel', onWheel);
     };
-  }, [columns, trades, last, bid, ask, working, highlightPrice, showHeat, showBubbles]);
+  }, [columns, trades, last, bid, ask, working, highlightPrice, showHeat, showBubbles, isDark]);
 
   const toPrice = (ev) => {
     const canvas = hostRef.current;

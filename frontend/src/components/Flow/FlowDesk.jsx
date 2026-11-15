@@ -118,7 +118,7 @@ const ChartRow = styled.div`
 
 const Rail = styled.div`
   border-left: 1px solid var(--border);
-  background: #0b0e11;
+  background: var(--background);
   position: relative;
   overflow: hidden;
 `;
@@ -132,14 +132,14 @@ const RailLbl = styled.div`
   font-size: 8px;
   font-weight: 800;
   letter-spacing: 0.5px;
-  color: #787b86;
+  color: var(--text-muted);
   z-index: 1;
 `;
 
 const Low = styled.div`
   height: 56px;
   border-top: 1px solid var(--border);
-  background: #070b12;
+  background: var(--background);
   display: ${({ $on }) => ($on ? 'block' : 'none')};
   flex-shrink: 0;
 `;
@@ -198,10 +198,10 @@ const DomRow = styled.button`
   padding: 1px 4px;
   font-size: 9px;
   font-family: var(--font-family-mono);
-  color: ${({ $side }) => ($side === 'ask' ? '#EF5350' : '#26A69A')};
+  color: ${({ $side }) => ($side === 'ask' ? 'var(--sell)' : 'var(--buy)')};
   cursor: pointer;
   text-align: left;
-  &:hover { background: rgba(255,255,255,0.04); }
+  &:hover { background: color-mix(in srgb, var(--primary) 10%, transparent); }
 `;
 
 function ProfileBars({ profile, last }) {
@@ -278,8 +278,8 @@ function CvdPane({ deltas, on }) {
   return (
     <Low $on>
       <svg viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" width="100%" height="100%">
-        <polyline fill="none" stroke="#EF5350" strokeWidth="1.4" points={pts} />
-        <text x="8" y="14" fill="#A1A4B0" fontSize="10" fontFamily="IBM Plex Mono, monospace">
+        <polyline fill="none" stroke="var(--sell)" strokeWidth="1.4" points={pts} />
+        <text x="8" y="14" fill="var(--text-secondary)" fontSize="10" fontFamily="IBM Plex Mono, monospace">
           CVD {last ? last.cvd.toFixed(3) : '—'}
         </text>
       </svg>
