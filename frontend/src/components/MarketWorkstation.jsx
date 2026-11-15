@@ -3,6 +3,9 @@ import styled from 'styled-components';
 import WatchlistPanel, { DEFAULT_WATCHLIST } from './Layout/WatchlistPanel';
 import TradingPanel from './TradingPanel';
 import TraderChart from './Chart/TraderChart';
+import ChartAlertMenu from './Chart/ChartAlertMenu';
+import { useAlertRules } from '../hooks/useAlertRules';
+import { alertPriceLines } from '../utils/alertEngine';
 import { useLiveCandles, useLiveTickers, isLiveSymbol } from '../hooks/useLiveMarket';
 import { useReferenceQuotes } from '../hooks/useReferenceQuotes';
 import { useIndicativeQuotes } from '../hooks/useIndicativeQuotes';
@@ -14,7 +17,6 @@ import { publishConfluence } from '../utils/confluenceBus';
 import ConfluenceStrip from './Confluence/ConfluenceStrip';
 import { loadToggles } from '../utils/indicatorToggles';
 import { overlayLines, overlayMarkers, buildIndicatorSeries } from '../utils/chartView';
-import { armQuickAlert } from '../utils/alertRules';
 import { AlertManager } from '../utils/alerts';
 import { loadDeskWatchlist, upsertWatchSymbol, togglePin, removeWatchSymbol, ensureFavoriteEtfs } from '../utils/deskWatchlist';
 import { journalSetup, snapshotNotebook, subscribeNotebook } from '../utils/notebookStore';
@@ -22,7 +24,7 @@ import { getMarketSession } from '../utils/sessionClock';
 import { calcVolumeProfile } from '../utils/volumeProfile';
 import { ChartSkeleton, StatusBanner } from './common/LoadState';
 import PriceFlash from './common/PriceFlash';
-import { Activity, Bell, CandlestickChart, Network, Wifi, WifiOff, Target, StickyNote, BookOpen, Waves } from 'lucide-react';
+import { Activity, CandlestickChart, Network, Wifi, WifiOff, Target, StickyNote, BookOpen, Waves } from 'lucide-react';
 import { formatLocalTime } from '../utils/localTime';
 
 const Shell = styled.div`
@@ -125,7 +127,12 @@ const SymbolMeta = styled.div`
   }
 
   .name {
-    display: none;
+    font-size: 11px;
+    color: var(--text-secondary);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    min-width: 0;
   }
 
   .last {
@@ -359,6 +366,52 @@ const SideCol = styled.div`
   }
 `;
 
+const QuoteCard = styled.div`
+  padding: 10px 12px 8px;
+  border-bottom: 1px solid var(--border);
+
+  .pair {
+    font-size: 11px;
+    color: var(--text-secondary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .px {
+    margin-top: 2px;
+    font-size: 26px;
+    font-weight: 700;
+    font-family: var(--font-family-mono);
+    letter-spacing: -0.5px;
+    line-height: 1.1;
+    color: ${({ $up }) => ($up ? 'var(--buy)' : 'var(--sell)')};
+  }
+  .chg {
+    margin-top: 2px;
+    font-size: 12px;
+    font-weight: 700;
+    font-family: var(--font-family-mono);
+    color: ${({ $up }) => ($up ? 'var(--buy)' : 'var(--sell)')};
+  }
+  .meta {
+    margin-top: 6px;
+    font-size: 10px;
+    color: var(--text-muted);
+  }
+  .facts {
+    margin-top: 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+  .facts p {
+    margin: 0;
+    font-size: 10.5px;
+    line-height: 1.35;
+    color: var(--text-secondary);
+  }
+`;
+
 const TradeWrap = styled.div`
   border-top: 1px solid var(--border);
 
@@ -546,7 +599,11 @@ export default function MarketWorkstation({ onOpenTree, onOpenQuant, onOpenFlow,
   useEffect(() => {
     if (confluence?.symbol && !confluence.insufficient) publishConfluence(confluence);
   }, [confluence]);
-  const priceLines = useMemo(() => overlayLines(advPack), [advPack]);
+  const alertRules = useAlertRules();
+  const priceLines = useMemo(
+    () => [...alertPriceLines(alertRules, symbol.symbol), ...overlayLines(advPack)],
+    [alertRules, symbol.symbol, advPack]
+  );
   const indicatorSeries = useMemo(() => buildIndicatorSeries(candles), [candles]);
   const chartMarkers = useMemo(
     () => overlayMarkers(advPack, tradeSignal, recent),
@@ -589,35 +646,6 @@ export default function MarketWorkstation({ onOpenTree, onOpenQuant, onOpenFlow,
   const price = liveTicker?.price ?? stats?.price ?? symbol.price;
   const changePct = liveTicker?.changePct ?? stats?.changePct ?? 0;
   const up = changePct >= 0;
-
-  const armAlert = () => {
-    if (!isLiveSymbol(symbol.symbol) || !Number.isFinite(price)) {
-      AlertManager.warning('Alerts need a live Binance symbol with a last price');
-      return;
-    }
-    let type = 'pct_move';
-    let threshold = 2;
-    if (tradeSignal.action === 'COMPRA') {
-      type = 'price_above';
-      threshold = Math.round(price * 1.01);
-    } else if (tradeSignal.action === 'VENTA') {
-      type = 'price_below';
-      threshold = Math.round(price * 0.99);
-    }
-    const rule = armQuickAlert({
-      type,
-      symbol: symbol.symbol,
-      threshold,
-      priority: tradeSignal.action === 'ESPERAR' ? 'medium' : 'high',
-    });
-    const label =
-      rule.type === 'pct_move'
-        ? `${rule.symbol} ±${rule.threshold}%`
-        : rule.type === 'price_above'
-        ? `${rule.symbol} > ${rule.threshold}`
-        : `${rule.symbol} < ${rule.threshold}`;
-    AlertManager.success(`Alert armed · ${label}`);
-  };
 
   const tone =
     status === 'live'
@@ -753,6 +781,7 @@ export default function MarketWorkstation({ onOpenTree, onOpenQuant, onOpenFlow,
             >
               BB
             </TfBtn>
+            <ChartAlertMenu symbol={symbol.symbol} lastPrice={price} live={isLiveSymbol(symbol.symbol)} />
             <ConnChip $tone={tone} title="Honestidad de data: LIVE / DELAYED / DEGRADED">
               {tone === 'live' ? <Wifi /> : <WifiOff />}
               {String(feedQuality || connLabel).split(' · ')[0]}
@@ -806,6 +835,7 @@ export default function MarketWorkstation({ onOpenTree, onOpenQuant, onOpenFlow,
               dataKey={`${symbol.symbol}-${interval}`}
               candles={candles}
               interval={interval}
+              title={symbol.name || symbol.symbol}
               priceLines={priceLines}
               markers={chartMarkers}
               indicatorSeries={indicatorSeries}
@@ -829,9 +859,26 @@ export default function MarketWorkstation({ onOpenTree, onOpenQuant, onOpenFlow,
         <PanelHead>
           <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-secondary)' }}>
             <Activity size={12} style={{ marginRight: 6, verticalAlign: -2 }} />
-            Quick read · {symbol.symbol}
+            {symbol.symbol}
           </span>
         </PanelHead>
+        <QuoteCard $up={up}>
+          <div className="pair">{symbol.name || symbol.symbol} · {interval === '1d' ? '1D' : interval}</div>
+          <div className="px">{fmt(price, Number(price) < 10 ? 4 : 2)}</div>
+          <div className="chg">
+            {Number(changePct) >= 0 ? '+' : ''}
+            {Number(changePct).toFixed(2)}%
+          </div>
+          <div className="meta">
+            {session.label}
+            {isLiveSymbol(symbol.symbol) ? ' · Binance' : ' · Reference'}
+          </div>
+          <div className="facts">
+            {(confluence.reasons || tradeSignal.reasons || []).slice(0, 3).map((r) => (
+              <p key={r}>{r}</p>
+            ))}
+          </div>
+        </QuoteCard>
         <div>
           <IndRow
             $tone={
@@ -890,15 +937,6 @@ export default function MarketWorkstation({ onOpenTree, onOpenQuant, onOpenFlow,
               · {r}
             </div>
           ))}
-          <AlertArmBtn
-            type="button"
-            onClick={armAlert}
-            disabled={!isLiveSymbol(symbol.symbol)}
-            title="Arm live-evaluated alert for this symbol — triggers reales, no toy"
-          >
-            <Bell />
-            Arm alert · {tradeSignal.action === 'COMPRA' ? '+1%' : tradeSignal.action === 'VENTA' ? '−1%' : '±2%'}
-          </AlertArmBtn>
           <AlertArmBtn
             type="button"
             title="Lo que no se registra no se mejora"

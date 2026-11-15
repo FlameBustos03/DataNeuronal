@@ -7,6 +7,8 @@ import { ThemeProvider, useThemeContext } from './context/ThemeContext';
 import { useConnectionStatus } from './hooks/useConnectionStatus';
 import { useLiveDataStatus } from './hooks/useLiveDataStatus';
 import NotificationManager from './utils/notificationManager';
+import { requestAlertMenu } from './utils/alertRules';
+import { useAlertEngine } from './hooks/useAlertEngine';
 
 import TopBar from './components/Layout/TopBar';
 import Sidebar from './components/Layout/Sidebar';
@@ -21,7 +23,6 @@ import MarketBrowser from './components/Markets/MarketBrowser';
 import AnalysisWorkspace from './components/Analysis/AnalysisWorkspace';
 import IntelHub from './components/Intel/IntelHub';
 import ChatsSection from './components/Chats/ChatsSection';
-import AlertCenter from './components/AlertCenter';
 import ErrorBoundary from './components/common/ErrorBoundary';
 import LoginGate from './components/Auth/LoginGate';
 import LandingPage from './components/Landing/LandingPage';
@@ -34,6 +35,7 @@ import NotebookDesk from './components/Notebook/NotebookDesk';
 import StreamDesk from './components/Stream/StreamDesk';
 import DataDesk from './components/Desk/DataDesk';
 import ScreenerDesk from './components/Screener/ScreenerDesk';
+import GlossaryDesk from './components/Glossary/GlossaryDesk';
 import { upsertWatchSymbol } from './utils/deskWatchlist';
 import { loadSession, clearSession, isGuestSession } from './utils/session';
 import { isLiveSymbol } from './hooks/useLiveMarket';
@@ -154,7 +156,10 @@ const SECTION_ALIASES = {
   brief: { section: 'intel', intelTab: 'brief' },
   replay: { section: 'analysis', analysisTab: 'replay' },
   rotation: { section: 'analysis', analysisTab: 'rotation' },
+  backtest: { section: 'analysis', analysisTab: 'backtest' },
   bubbles: { section: 'bubbles' },
+  notifications: { section: 'main', openAlerts: true },
+  alerts: { section: 'main', openAlerts: true },
 };
 
 function AppContent() {
@@ -189,6 +194,8 @@ function AppContent() {
       document.title = 'QuantumNeuronalView · Neural Tree · Quant';
     }
   }, [session, gate]);
+
+  useAlertEngine({ onTrigger: () => setAlertCount(NotificationManager.getRecent().length) });
 
   useEffect(() => {
     const syncAlerts = () => setAlertCount(NotificationManager.getRecent().length);
@@ -265,6 +272,7 @@ function AppContent() {
     if (alias) {
       if (alias.analysisTab) setAnalysisTab(alias.analysisTab);
       if (alias.intelTab) setIntelTab(alias.intelTab);
+      if (alias.openAlerts) requestAlertMenu();
       setActiveSection(alias.section);
     } else {
       setActiveSection(section);
@@ -588,6 +596,13 @@ function AppContent() {
             />
           </TreePage>
         );
+      case 'glossary':
+        return wrap(
+          'Glosario',
+          <PageContainer>
+            <GlossaryDesk />
+          </PageContainer>
+        );
       case 'intel':
         return wrap(
           'Intel',
@@ -658,17 +673,6 @@ function AppContent() {
           'Data',
           <PageContainer>
             <DataDesk />
-          </PageContainer>
-        );
-      case 'notifications':
-        return wrap(
-          'Alerts',
-          <PageContainer>
-            <AlertCenter
-              onOpenChart={handleOpenInChart}
-              onOpenFlow={handleOpenInFlow}
-              onAddToNotebook={handleAddToNotebook}
-            />
           </PageContainer>
         );
       default:
@@ -765,7 +769,6 @@ function AppContent() {
               onToggleCollapse={() => setSidebarCollapsed(!sidebarCollapsed)}
               mobileOpen={mobileOpen}
               connectionStatus={connectionStatus}
-              alertCount={alertCount}
             />
           </SidebarWrapper>
 

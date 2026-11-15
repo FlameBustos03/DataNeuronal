@@ -13,7 +13,7 @@ export const NAVIGATION_ROUTES = {
   chats: 'chats',
   notebook: 'notebook',
   stream: 'stream',
-  notifications: 'notifications',
+  notifications: 'main',
 };
 
 /**

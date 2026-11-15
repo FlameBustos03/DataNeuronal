@@ -209,7 +209,6 @@ export const Sidebar = ({
   onToggleCollapse,
   mobileOpen = false,
   connectionStatus = 'checking',
-  alertCount = 0,
 }) => {
   const online = LIVEISH.includes(connectionStatus);
 
@@ -235,7 +234,6 @@ export const Sidebar = ({
           {section.items.map((item) => {
             const Icon = item.icon;
             const active = activeSection === item.id;
-            const badge = item.id === 'notifications' && alertCount > 0 ? ` · ${alertCount}` : '';
             return (
               <NavItem
                 key={item.id}
@@ -249,7 +247,6 @@ export const Sidebar = ({
                 <Icon />
                 <NavCopy $collapsed={collapsed}>
                   {item.label}
-                  {badge}
                   {item.sub && <span className="sub">{item.sub}</span>}
                 </NavCopy>
                 {item.hint && <Hint $collapsed={collapsed}>{item.hint}</Hint>}

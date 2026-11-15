@@ -394,7 +394,7 @@ export const TopBar = ({
 
         <IconButton
           className={alertCount > 0 ? 'has-alerts' : ''}
-          title="Alertas"
+          title="Alertas · abre el menú en la gráfica (N)"
           onClick={() => onNavigate?.('notifications')}
         >
           <Bell />
