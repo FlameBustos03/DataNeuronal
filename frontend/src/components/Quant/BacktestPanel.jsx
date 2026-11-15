@@ -2,13 +2,15 @@ import React, { useEffect, useMemo, useState } from 'react';
 import styled from 'styled-components';
 import {
   Area,
-  AreaChart,
   CartesianGrid,
+  ComposedChart,
+  Line,
   ResponsiveContainer,
   Tooltip,
   XAxis,
   YAxis,
   ReferenceLine,
+  Legend,
 } from 'recharts';
 import { RefreshCw } from 'lucide-react';
 import { formatBacktestPct as pct, toneOfReturn as toneOf } from '../../utils/backtestFormat';
@@ -77,7 +79,7 @@ const Metric = styled.div`
 `;
 
 const ChartBox = styled.div`
-  height: 160px;
+  height: 180px;
   width: 100%;
   margin-top: 4px;
 `;
@@ -140,6 +142,10 @@ function toneClass(v) {
   return n > 0 ? 'num up' : 'num down';
 }
 
+function fmtSharpe(v) {
+  return v == null || !Number.isFinite(Number(v)) ? '—' : Number(v).toFixed(2);
+}
+
 export default function BacktestPanel({ symbol = 'BTCUSD' }) {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -149,10 +155,17 @@ export default function BacktestPanel({ symbol = 'BTCUSD' }) {
     setLoading(true);
     setError('');
     try {
-      const res = await fetch(
-        `${API}/analysis/backtest?symbol=${encodeURIComponent(symbol)}&horizon=1&cost_bps=5&slippage_bps=5`,
-        { signal: AbortSignal.timeout?.(25000) }
-      );
+      const q = new URLSearchParams({
+        symbol,
+        horizon: '1',
+        cost_bps: '10',
+        slippage_bps: '5',
+        risk_free_rate: '0.04',
+        periods_per_year: '8760',
+      });
+      const res = await fetch(`${API}/analysis/backtest?${q}`, {
+        signal: AbortSignal.timeout?.(25000),
+      });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const json = await res.json();
       setData(json);
@@ -177,7 +190,9 @@ export default function BacktestPanel({ symbol = 'BTCUSD' }) {
       <Head>
         <div>
           <h2>Backtest · walk-forward</h2>
-          <div className="note">{symbol} · descriptive only · not validated edge</div>
+          <div className="note">
+            {symbol} · comisión 0.1%/lado + slippage · vs buy & hold · not validated edge
+          </div>
         </div>
         <Ghost type="button" title="Refresh backtest" onClick={load} disabled={loading}>
           <RefreshCw />
@@ -197,17 +212,52 @@ export default function BacktestPanel({ symbol = 'BTCUSD' }) {
 
       {data?.available && data.trades > 0 && (
         <>
-          <Table aria-label="Walk-forward results">
+          <Table aria-label="Strategy vs buy and hold">
             <thead>
               <tr>
                 <th>Métrica</th>
+                <th className="num">Estrategia (bruto)</th>
+                <th className="num">Estrategia (neto)</th>
+                <th className="num">Buy &amp; hold</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Retorno</td>
+                <td className={toneClass(data.strategy_return_gross)}>
+                  {pct(data.strategy_return_gross)}
+                </td>
+                <td className={toneClass(data.strategy_return)}>{pct(data.strategy_return)}</td>
+                <td className={toneClass(data.buy_hold_return)}>{pct(data.buy_hold_return)}</td>
+              </tr>
+              <tr>
+                <td>Max drawdown</td>
+                <td className="num down">{pct(data.max_drawdown_gross)}</td>
+                <td className="num down">{pct(data.max_drawdown)}</td>
+                <td className="num down">{pct(data.buy_hold_max_drawdown)}</td>
+              </tr>
+              <tr>
+                <td>Sharpe (anualizado)</td>
+                <td className="num">{fmtSharpe(data.sharpe_gross)}</td>
+                <td className="num">{fmtSharpe(data.sharpe)}</td>
+                <td className="num">{fmtSharpe(data.buy_hold_sharpe)}</td>
+              </tr>
+            </tbody>
+          </Table>
+
+          <Table aria-label="Cost assumptions">
+            <thead>
+              <tr>
+                <th>Costos</th>
                 <th className="num">Valor</th>
               </tr>
             </thead>
             <tbody>
               <tr>
-                <td>Costo / lado</td>
-                <td className="num">{Number(data.cost_bps ?? 5)} bps</td>
+                <td>Comisión / lado</td>
+                <td className="num">
+                  {Number(data.cost_bps ?? 10)} bps ({Number(data.commission_pct_per_side ?? 0.1)}%)
+                </td>
               </tr>
               <tr>
                 <td>Slippage / lado</td>
@@ -215,24 +265,12 @@ export default function BacktestPanel({ symbol = 'BTCUSD' }) {
               </tr>
               <tr>
                 <td>Round-trip</td>
-                <td className="num">{Number(data.round_trip_cost_bps ?? 20)} bps</td>
+                <td className="num">{Number(data.round_trip_cost_bps ?? 30)} bps</td>
               </tr>
               <tr>
-                <td>Strategy return</td>
-                <td className={toneClass(data.strategy_return)}>{pct(data.strategy_return)}</td>
-              </tr>
-              <tr>
-                <td>Buy &amp; hold</td>
-                <td className={toneClass(data.buy_hold_return)}>{pct(data.buy_hold_return)}</td>
-              </tr>
-              <tr>
-                <td>Max drawdown</td>
-                <td className="num down">{pct(data.max_drawdown)}</td>
-              </tr>
-              <tr>
-                <td>Sharpe (por trade)</td>
+                <td>rf · periodos/año</td>
                 <td className="num">
-                  {data.sharpe == null ? '—' : Number(data.sharpe).toFixed(2)}
+                  {Number(data.risk_free_rate ?? 0.04)} · {Number(data.periods_per_year ?? 8760)}
                 </td>
               </tr>
               <tr>
@@ -246,26 +284,26 @@ export default function BacktestPanel({ symbol = 'BTCUSD' }) {
 
           <Metrics>
             <Metric $tone={toneOf(data.strategy_return)}>
-              <div className="k">Strategy</div>
+              <div className="k">Neto</div>
               <div className="v">{pct(data.strategy_return)}</div>
+            </Metric>
+            <Metric $tone={toneOf(data.strategy_return_gross)}>
+              <div className="k">Bruto</div>
+              <div className="v">{pct(data.strategy_return_gross)}</div>
             </Metric>
             <Metric $tone={toneOf(data.buy_hold_return)}>
               <div className="k">Buy & hold</div>
               <div className="v">{pct(data.buy_hold_return)}</div>
             </Metric>
             <Metric $tone="down">
-              <div className="k">Max DD</div>
+              <div className="k">Max DD neto</div>
               <div className="v" style={{ color: 'var(--sell)' }}>
                 {pct(data.max_drawdown)}
               </div>
             </Metric>
             <Metric>
-              <div className="k">Sharpe</div>
-              <div className="v">{data.sharpe == null ? '—' : Number(data.sharpe).toFixed(2)}</div>
-            </Metric>
-            <Metric>
-              <div className="k">Cost+slip RT</div>
-              <div className="v">{Number(data.round_trip_cost_bps ?? 20)} bps</div>
+              <div className="k">Sharpe neto</div>
+              <div className="v">{fmtSharpe(data.sharpe)}</div>
             </Metric>
             <Metric>
               <div className="k">Trades</div>
@@ -276,13 +314,13 @@ export default function BacktestPanel({ symbol = 'BTCUSD' }) {
           {curve.length > 1 && (
             <ChartBox>
               <ResponsiveContainer width="100%" height="100%">
-                <AreaChart data={curve} margin={{ top: 4, right: 8, left: 0, bottom: 0 }}>
+                <ComposedChart data={curve} margin={{ top: 4, right: 8, left: 0, bottom: 0 }}>
                   <defs>
                     <linearGradient id="btEq" x1="0" y1="0" x2="0" y2="1">
                       <stop
                         offset="0%"
                         stopColor={up ? '#26A69A' : '#EF5350'}
-                        stopOpacity={0.35}
+                        stopOpacity={0.28}
                       />
                       <stop
                         offset="100%"
@@ -307,18 +345,39 @@ export default function BacktestPanel({ symbol = 'BTCUSD' }) {
                       fontSize: 11,
                     }}
                     labelStyle={{ color: '#A1A4B0' }}
-                    formatter={(v) => [Number(v).toFixed(4), 'Equity']}
+                    formatter={(v, name) => [Number(v).toFixed(4), name]}
                   />
+                  <Legend wrapperStyle={{ fontSize: 10 }} />
                   <ReferenceLine y={1} stroke="#A1A4B0" strokeDasharray="3 3" />
                   <Area
                     type="monotone"
                     dataKey="equity"
+                    name="Estrategia (neto)"
                     stroke={up ? '#26A69A' : '#EF5350'}
                     fill="url(#btEq)"
                     strokeWidth={2}
                     isAnimationActive={false}
                   />
-                </AreaChart>
+                  <Line
+                    type="monotone"
+                    dataKey="equity_gross"
+                    name="Estrategia (bruto)"
+                    stroke="#2962FF"
+                    strokeWidth={1.5}
+                    strokeDasharray="4 3"
+                    dot={false}
+                    isAnimationActive={false}
+                  />
+                  <Line
+                    type="monotone"
+                    dataKey="buy_hold"
+                    name="Buy & hold"
+                    stroke="#B0B3BE"
+                    strokeWidth={1.75}
+                    dot={false}
+                    isAnimationActive={false}
+                  />
+                </ComposedChart>
               </ResponsiveContainer>
             </ChartBox>
           )}

@@ -14,6 +14,11 @@ dist/
 .env.local
 *.log
 frontend/build/
+
+# LSTM research artifacts (trained weights — regenerate locally)
+backend/models/artifacts/*
+!backend/models/artifacts/.gitkeep
+
 backend/.vscode/
 .vscode/
 

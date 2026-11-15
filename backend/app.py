@@ -656,14 +656,18 @@ def get_signal_backtest():
                 df = market_fetcher.fetch_binance_klines(key, interval='1h', limit=500)
                 if df is not None and not df.empty:
                     closes = [float(x) for x in df['Close'].tolist()]
-        cost_bps = float(request.args.get('cost_bps') or 5)
+        cost_bps = float(request.args.get('cost_bps') or 10)
         slippage_bps = float(request.args.get('slippage_bps') or 5)
+        risk_free_rate = float(request.args.get('risk_free_rate') or 0.04)
+        periods_per_year = float(request.args.get('periods_per_year') or 8760)
         result = walk_forward(
             closes,
             indicators,
             horizon=max(1, min(horizon, 5)),
             cost_bps=max(0.0, cost_bps),
             slippage_bps=max(0.0, slippage_bps),
+            risk_free_rate=risk_free_rate,
+            periods_per_year=max(1.0, periods_per_year),
         )
         result['symbol'] = key
         result['data_source'] = 'live' if closes else 'simulated'
@@ -676,7 +680,7 @@ def get_signal_backtest():
 # ==================== Main ====================
 
 if __name__ == '__main__':
-    print("🚀 QuantumNeuronalView desk backend starting...")
+    print("🚀 QuantBoard desk backend starting...")
     print("📡 Backend running on http://localhost:5001")
     print("💡 Live market: Yahoo (WTI/Brent/DXY) + Binance public REST; sim fallback.")
     start_market_updates()
