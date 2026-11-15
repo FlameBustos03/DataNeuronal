@@ -17,7 +17,11 @@ import {
   clampSpacing,
   mapCandles,
   barsForPreset,
+  chartChrome,
+  crispChartSize,
+  buildStudySeries,
 } from '../../utils/chartView';
+import { useThemeContext } from '../../context/ThemeContext';
 import {
   chartLocalizationTimeFormatter,
   chartTickMarkFormatter,
@@ -31,12 +35,51 @@ const Wrap = styled.div`
   height: 100%;
   min-height: 0;
   background: var(--background);
+  display: flex;
+  flex-direction: column;
+`;
+
+const PriceStage = styled.div`
+  position: relative;
+  flex: 1;
+  min-height: 180px;
 `;
 
 const Host = styled.div`
   width: 100%;
   height: 100%;
-  min-height: 220px;
+  min-height: 0;
+  overflow: hidden;
+
+  canvas {
+    display: block;
+  }
+`;
+
+const StudyPane = styled.div`
+  position: relative;
+  height: ${({ $h }) => $h || 78}px;
+  flex-shrink: 0;
+  border-top: 1px solid var(--border);
+  background: var(--background);
+`;
+
+const StudyTag = styled.div`
+  position: absolute;
+  top: 4px;
+  left: 8px;
+  z-index: 3;
+  pointer-events: none;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.2px;
+  color: var(--text-secondary);
+  font-family: var(--font-family-mono);
+
+  b {
+    color: var(--text);
+    font-weight: 700;
+  }
 `;
 
 const Hud = styled.div`
@@ -49,7 +92,6 @@ const Hud = styled.div`
   gap: 2px;
   pointer-events: none;
   font-family: var(--font-family-mono);
-  text-shadow: 0 1px 2px var(--background);
 
   .ohlc {
     font-size: 11px;
@@ -131,6 +173,84 @@ const Preset = styled.button`
   cursor: pointer;
 `;
 
+function applyChartChrome(chart, isDark) {
+  const c = chartChrome(isDark);
+  chart.applyOptions({
+    layout: {
+      background: { type: ColorType.Solid, color: c.background },
+      textColor: c.text,
+      fontFamily: "Inter, 'JetBrains Mono', sans-serif",
+      fontSize: 11,
+    },
+    grid: {
+      vertLines: { color: c.grid },
+      horzLines: { color: c.grid },
+    },
+    rightPriceScale: { borderColor: c.border },
+    timeScale: { borderColor: c.border },
+    crosshair: {
+      vertLine: { color: c.cross, labelBackgroundColor: c.label },
+      horzLine: { color: c.cross, labelBackgroundColor: c.label },
+    },
+  });
+}
+
+function applyChartSize(chart, el) {
+  if (!chart || !el) return;
+  const box = crispChartSize(el.clientWidth, el.clientHeight, window.devicePixelRatio || 1);
+  chart.applyOptions(box);
+}
+
+function makeStudyChart(el, isDark, { hideTime = false } = {}) {
+  const chrome = chartChrome(isDark);
+  const box = crispChartSize(el.clientWidth, el.clientHeight, window.devicePixelRatio || 1);
+  const chart = createChart(el, {
+    ...box,
+    layout: {
+      background: { type: ColorType.Solid, color: chrome.background },
+      textColor: chrome.text,
+      fontFamily: "Inter, 'JetBrains Mono', sans-serif",
+      fontSize: 10,
+    },
+    grid: {
+      vertLines: { color: chrome.grid },
+      horzLines: { color: chrome.grid },
+    },
+    rightPriceScale: {
+      borderColor: chrome.border,
+      scaleMargins: { top: 0.12, bottom: 0.12 },
+    },
+    leftPriceScale: { visible: false },
+    timeScale: {
+      visible: !hideTime,
+      borderColor: chrome.border,
+      timeVisible: false,
+      secondsVisible: false,
+      barSpacing: BAR_SPACING.default,
+      minBarSpacing: BAR_SPACING.min,
+      rightOffset: RIGHT_OFFSET,
+      shiftVisibleRangeOnNewBar: true,
+    },
+    crosshair: {
+      mode: CrosshairMode.Normal,
+      vertLine: { color: chrome.cross, width: 1, style: LineStyle.Dashed, labelBackgroundColor: chrome.label },
+      horzLine: { color: chrome.cross, width: 1, style: LineStyle.Dashed, labelBackgroundColor: chrome.label },
+    },
+    handleScroll: {
+      mouseWheel: false,
+      pressedMouseMove: true,
+      horzTouchDrag: true,
+      vertTouchDrag: false,
+    },
+    handleScale: {
+      axisPressedMouseMove: false,
+      mouseWheel: true,
+      pinch: true,
+    },
+  });
+  return chart;
+}
+
 function applyVisible(chart, total, count) {
   if (!chart || !total) return;
   const n = Math.min(total, Math.max(8, count));
@@ -152,12 +272,21 @@ export default function TraderChart({
   showEma = true,
   showBollinger = true,
   interval = '1m',
+  title = '',
   onNeedOlder,
   focus = false,
   onToggleFocus,
 }) {
   const hostRef = useRef(null);
+  const rsiHostRef = useRef(null);
+  const macdHostRef = useRef(null);
   const chartRef = useRef(null);
+  const rsiChartRef = useRef(null);
+  const macdChartRef = useRef(null);
+  const rsiSeriesRef = useRef(null);
+  const macdSeriesRef = useRef(null);
+  const signalSeriesRef = useRef(null);
+  const histSeriesRef = useRef(null);
   const candleRef = useRef(null);
   const volRef = useRef(null);
   const ema9Ref = useRef(null);
@@ -172,12 +301,18 @@ export default function TraderChart({
   const keyRef = useRef(dataKey);
   const needOlderRef = useRef(onNeedOlder);
   needOlderRef.current = onNeedOlder;
+  const { isDark } = useThemeContext();
+  const isDarkRef = useRef(isDark);
+  isDarkRef.current = isDark;
 
   const [spacing, setSpacing] = useState(BAR_SPACING.default);
   const [preset, setPreset] = useState(null);
   const [hover, setHover] = useState(null);
 
   const mapped = useMemo(() => mapCandles(candles), [candles]);
+  const studies = useMemo(() => buildStudySeries(candles), [candles]);
+  const studiesRef = useRef(studies);
+  studiesRef.current = studies;
 
   const readSpacing = useCallback(() => {
     const chart = chartRef.current;
@@ -189,7 +324,10 @@ export default function TraderChart({
     const chart = chartRef.current;
     if (!chart) return;
     const v = clampSpacing(next);
-    chart.timeScale().applyOptions({ barSpacing: v, minBarSpacing: BAR_SPACING.min });
+    const opts = { barSpacing: v, minBarSpacing: BAR_SPACING.min, rightOffset: RIGHT_OFFSET };
+    chart.timeScale().applyOptions(opts);
+    rsiChartRef.current?.timeScale().applyOptions(opts);
+    macdChartRef.current?.timeScale().applyOptions(opts);
     setSpacing(v);
   }, []);
 
@@ -230,21 +368,22 @@ export default function TraderChart({
     const el = hostRef.current;
     if (!el) return undefined;
 
+    const chrome = chartChrome(isDarkRef.current);
+    const box = crispChartSize(el.clientWidth, el.clientHeight, window.devicePixelRatio || 1);
     const chart = createChart(el, {
-      width: el.clientWidth,
-      height: el.clientHeight,
+      ...box,
       layout: {
-        background: { type: ColorType.Solid, color: '#131722' },
-        textColor: '#A1A4B0',
+        background: { type: ColorType.Solid, color: chrome.background },
+        textColor: chrome.text,
         fontFamily: "Inter, 'JetBrains Mono', sans-serif",
         fontSize: 11,
       },
       grid: {
-        vertLines: { color: '#1E222D' },
-        horzLines: { color: '#1E222D' },
+        vertLines: { color: chrome.grid },
+        horzLines: { color: chrome.grid },
       },
       rightPriceScale: {
-        borderColor: '#2A2E39',
+        borderColor: chrome.border,
         scaleMargins: { top: 0.06, bottom: 0.22 },
       },
       localization: {
@@ -252,7 +391,8 @@ export default function TraderChart({
         timeFormatter: chartLocalizationTimeFormatter,
       },
       timeScale: {
-        borderColor: '#2A2E39',
+        visible: false,
+        borderColor: chrome.border,
         timeVisible: interval !== '1d',
         secondsVisible: false,
         barSpacing: BAR_SPACING.default,
@@ -263,8 +403,8 @@ export default function TraderChart({
       },
       crosshair: {
         mode: CrosshairMode.Normal,
-        vertLine: { color: 'rgba(41,98,255,0.45)', width: 1, style: LineStyle.Dashed, labelBackgroundColor: '#2962FF' },
-        horzLine: { color: 'rgba(41,98,255,0.45)', width: 1, style: LineStyle.Dashed, labelBackgroundColor: '#2962FF' },
+        vertLine: { color: chrome.cross, width: 1, style: LineStyle.Dashed, labelBackgroundColor: chrome.label },
+        horzLine: { color: chrome.cross, width: 1, style: LineStyle.Dashed, labelBackgroundColor: chrome.label },
       },
       handleScroll: {
         mouseWheel: false,
@@ -352,25 +492,120 @@ export default function TraderChart({
     };
     chart.timeScale().subscribeVisibleLogicalRangeChange(onRange);
 
-    const ro = new ResizeObserver(() => {
-      if (!hostRef.current) return;
-      chart.applyOptions({
-        width: hostRef.current.clientWidth,
-        height: hostRef.current.clientHeight,
+    let syncing = false;
+    const linkRange = (source) => {
+      if (syncing || !source) return;
+      const range = source.timeScale().getVisibleLogicalRange();
+      if (!range) return;
+      syncing = true;
+      [chart, rsiChartRef.current, macdChartRef.current].forEach((c) => {
+        if (!c || c === source) return;
+        try {
+          c.timeScale().setVisibleLogicalRange(range);
+        } catch {
+          /* range not ready */
+        }
       });
-    });
+      syncing = false;
+    };
+
+    const rsiChart = rsiHostRef.current
+      ? makeStudyChart(rsiHostRef.current, isDarkRef.current, { hideTime: true })
+      : null;
+    const macdChart = macdHostRef.current
+      ? makeStudyChart(macdHostRef.current, isDarkRef.current, { hideTime: false })
+      : null;
+    if (rsiChart) {
+      const rsiSeries = rsiChart.addLineSeries({
+        color: '#7E57C2',
+        lineWidth: 2,
+        priceLineVisible: false,
+        lastValueVisible: true,
+        crosshairMarkerVisible: false,
+      });
+      rsiSeries.createPriceLine({ price: 70, color: 'rgba(239,83,80,0.55)', lineWidth: 1, lineStyle: LineStyle.Dashed, axisLabelVisible: false, title: '' });
+      rsiSeries.createPriceLine({ price: 30, color: 'rgba(38,166,154,0.55)', lineWidth: 1, lineStyle: LineStyle.Dashed, axisLabelVisible: false, title: '' });
+      rsiSeriesRef.current = rsiSeries;
+      rsiChartRef.current = rsiChart;
+    }
+    if (macdChart) {
+      const histSeries = macdChart.addHistogramSeries({
+        priceLineVisible: false,
+        lastValueVisible: false,
+        priceFormat: { type: 'price', precision: 4, minMove: 0.0001 },
+      });
+      const macdSeries = macdChart.addLineSeries({
+        color: '#2962FF',
+        lineWidth: 1,
+        priceLineVisible: false,
+        lastValueVisible: false,
+        crosshairMarkerVisible: false,
+      });
+      const signalSeries = macdChart.addLineSeries({
+        color: '#FF9800',
+        lineWidth: 1,
+        priceLineVisible: false,
+        lastValueVisible: false,
+        crosshairMarkerVisible: false,
+      });
+      macdSeries.createPriceLine({ price: 0, color: 'rgba(120,123,134,0.7)', lineWidth: 1, lineStyle: LineStyle.Solid, axisLabelVisible: false, title: '' });
+      histSeriesRef.current = histSeries;
+      macdSeriesRef.current = macdSeries;
+      signalSeriesRef.current = signalSeries;
+      macdChartRef.current = macdChart;
+    }
+
+    const onMainRange = (range) => {
+      linkRange(chart);
+      onRange(range);
+    };
+    chart.timeScale().unsubscribeVisibleLogicalRangeChange(onRange);
+    chart.timeScale().subscribeVisibleLogicalRangeChange(onMainRange);
+
+    const resizeAll = () => {
+      applyChartSize(chart, hostRef.current);
+      applyChartSize(rsiChartRef.current, rsiHostRef.current);
+      applyChartSize(macdChartRef.current, macdHostRef.current);
+    };
+    const ro = new ResizeObserver(resizeAll);
     ro.observe(el);
+    if (rsiHostRef.current) ro.observe(rsiHostRef.current);
+    if (macdHostRef.current) ro.observe(macdHostRef.current);
+    const onDpr = resizeAll;
+    const dprQuery = window.matchMedia?.(`(resolution: ${window.devicePixelRatio || 1}dppx)`);
+    dprQuery?.addEventListener?.('change', onDpr);
+
+    if (rsiSeriesRef.current && studiesRef.current) {
+      try {
+        rsiSeriesRef.current.setData(studiesRef.current.rsi);
+        macdSeriesRef.current?.setData(studiesRef.current.macd);
+        signalSeriesRef.current?.setData(studiesRef.current.signal);
+        histSeriesRef.current?.setData(studiesRef.current.hist);
+      } catch {
+        /* empty until candles arrive */
+      }
+    }
 
     return () => {
       clearTimeout(olderTimer.current);
       ro.disconnect();
+      dprQuery?.removeEventListener?.('change', onDpr);
       try {
         chart.unsubscribeCrosshairMove(onCross);
+        chart.timeScale().unsubscribeVisibleLogicalRangeChange(onMainRange);
         chart.remove();
       } catch {
         /* already gone */
       }
+      try { rsiChartRef.current?.remove(); } catch { /* already gone */ }
+      try { macdChartRef.current?.remove(); } catch { /* already gone */ }
       chartRef.current = null;
+      rsiChartRef.current = null;
+      macdChartRef.current = null;
+      rsiSeriesRef.current = null;
+      macdSeriesRef.current = null;
+      signalSeriesRef.current = null;
+      histSeriesRef.current = null;
       candleRef.current = null;
       volRef.current = null;
       ema9Ref.current = null;
@@ -383,6 +618,15 @@ export default function TraderChart({
     };
     // recreate on interval so timeVisible/secondsVisible stay honest
   }, [interval, readSpacing]);
+
+  useEffect(() => {
+    [chartRef.current, rsiChartRef.current, macdChartRef.current].forEach((chart) => {
+      if (chart) applyChartChrome(chart, isDark);
+    });
+    applyChartSize(chartRef.current, hostRef.current);
+    applyChartSize(rsiChartRef.current, rsiHostRef.current);
+    applyChartSize(macdChartRef.current, macdHostRef.current);
+  }, [isDark]);
 
   useEffect(() => {
     const series = candleRef.current;
@@ -438,6 +682,23 @@ export default function TraderChart({
   }, [mapped, dataKey]);
 
   useEffect(() => {
+    if (!rsiSeriesRef.current) return;
+    try {
+      rsiSeriesRef.current.setData(studies.rsi);
+      macdSeriesRef.current?.setData(studies.macd);
+      signalSeriesRef.current?.setData(studies.signal);
+      histSeriesRef.current?.setData(studies.hist);
+      const range = chartRef.current?.timeScale().getVisibleLogicalRange();
+      if (range) {
+        rsiChartRef.current?.timeScale().setVisibleLogicalRange(range);
+        macdChartRef.current?.timeScale().setVisibleLogicalRange(range);
+      }
+    } catch {
+      /* series not ready */
+    }
+  }, [studies]);
+
+  useEffect(() => {
     const series = candleRef.current;
     if (!series) return;
     linesRef.current.forEach((ln) => {
@@ -449,7 +710,7 @@ export default function TraderChart({
     });
     linesRef.current = (priceLines || [])
       .filter((l) => Number.isFinite(l.price))
-      .slice(0, 5)
+      .slice(0, 8)
       .map((l) =>
         series.createPriceLine({
           price: l.price,
@@ -501,70 +762,93 @@ export default function TraderChart({
   const chg = hover ? hover.chg : last && last.open ? ((last.close - last.open) / last.open) * 100 : 0;
   const up = chg >= 0;
   const px = (n) => (n == null ? '—' : n >= 1000 ? n.toFixed(1) : n >= 10 ? n.toFixed(2) : n.toFixed(4));
+  const rsiNow = studies.rsi[studies.rsi.length - 1]?.value;
+  const macdNow = studies.hist[studies.hist.length - 1]?.value;
+  const volNow = hover ? null : mapped.vol[mapped.vol.length - 1]?.value;
 
   return (
     <Wrap>
-      <Host ref={hostRef} />
-      <Hud>
-        {show && (
-          <>
-            <div className="ohlc">
-              <span>{formatChartCrosshairTime(show.time)}</span>
-              {' · '}
-              <span>O</span>{px(show.open)} <span>H</span>{px(show.high)} <span>L</span>{px(show.low)}{' '}
-              <span>C</span>{px(show.close)}
-            </div>
-            <div className="chg" style={{ color: up ? 'var(--buy)' : 'var(--sell)' }}>
-              {up ? '+' : ''}
-              {Number(chg).toFixed(2)}% · drag pan · wheel zoom · snap LIVE
-            </div>
-            <div className="hint">
-              {showEma ? 'EMA9 · EMA21' : 'EMA off'}
-              {' · '}
-              {showBollinger ? 'Bollinger' : 'BB off'}
-              {' · '}
-              Vol
-            </div>
-          </>
-        )}
-      </Hud>
-      <Tools>
-        <ToolRow>
-          <IconBtn type="button" title="Velas más chicas" onClick={() => zoomBy(0.8)}>
-            <Minus />
-          </IconBtn>
-          <IconBtn type="button" title="Velas más grandes" onClick={() => zoomBy(1.25)}>
-            <Plus />
-          </IconBtn>
-          <IconBtn type="button" title="Snap to live · última vela (TradingView-grade)" onClick={goLive}>
-            <ChevronsRight />
-          </IconBtn>
-          <IconBtn type="button" title="Reset vista" onClick={resetView}>
-            <RotateCcw />
-          </IconBtn>
-          {onToggleFocus && (
-            <IconBtn type="button" title={focus ? 'Salir de focus' : 'Focus chart'} onClick={onToggleFocus}>
-              {focus ? <Minimize2 /> : <Maximize2 />}
-            </IconBtn>
+      <PriceStage>
+        <Host ref={hostRef} />
+        <Hud>
+          {show && (
+            <>
+              <div className="ohlc">
+                {title ? <span>{title}</span> : null}
+                {title ? ' · ' : ''}
+                <span>{interval === '1d' ? '1D' : interval}</span>
+                {' · '}
+                <span>{formatChartCrosshairTime(show.time)}</span>
+              </div>
+              <div className="ohlc">
+                <span>O</span>{px(show.open)} <span>H</span>{px(show.high)} <span>L</span>{px(show.low)}{' '}
+                <span>C</span>{px(show.close)}
+                {volNow != null && (
+                  <>
+                    {' '}<span>Vol</span>{volNow >= 1000 ? `${(volNow / 1000).toFixed(1)}k` : volNow.toFixed(2)}
+                  </>
+                )}
+              </div>
+              <div className="chg" style={{ color: up ? 'var(--buy)' : 'var(--sell)' }}>
+                {up ? '+' : ''}
+                {Number(chg).toFixed(2)}%
+                {rsiNow != null ? ` · RSI ${rsiNow.toFixed(1)}` : ''}
+                {macdNow != null ? ` · MACD ${macdNow >= 0 ? '+' : ''}${macdNow.toFixed(3)}` : ''}
+              </div>
+            </>
           )}
-        </ToolRow>
-        <Slider
-          type="range"
-          min={BAR_SPACING.min}
-          max={BAR_SPACING.max}
-          step="1"
-          value={spacing}
-          title={`Candle size / bar spacing: ${spacing.toFixed(0)}px`}
-          onChange={(e) => setBarSpacing(Number(e.target.value))}
-        />
-        <Presets>
-          {RANGE_PRESETS.map((p) => (
-            <Preset key={p} type="button" $on={preset === p} onClick={() => applyPreset(p)}>
-              {p}
-            </Preset>
-          ))}
-        </Presets>
-      </Tools>
+        </Hud>
+        <Tools>
+          <ToolRow>
+            <IconBtn type="button" title="Velas más chicas" onClick={() => zoomBy(0.8)}>
+              <Minus />
+            </IconBtn>
+            <IconBtn type="button" title="Velas más grandes" onClick={() => zoomBy(1.25)}>
+              <Plus />
+            </IconBtn>
+            <IconBtn type="button" title="Snap to live · última vela" onClick={goLive}>
+              <ChevronsRight />
+            </IconBtn>
+            <IconBtn type="button" title="Reset vista" onClick={resetView}>
+              <RotateCcw />
+            </IconBtn>
+            {onToggleFocus && (
+              <IconBtn type="button" title={focus ? 'Salir de focus' : 'Focus chart'} onClick={onToggleFocus}>
+                {focus ? <Minimize2 /> : <Maximize2 />}
+              </IconBtn>
+            )}
+          </ToolRow>
+          <Slider
+            type="range"
+            min={BAR_SPACING.min}
+            max={BAR_SPACING.max}
+            step="1"
+            value={spacing}
+            title={`Candle size / bar spacing: ${spacing.toFixed(0)}px`}
+            onChange={(e) => setBarSpacing(Number(e.target.value))}
+          />
+          <Presets>
+            {RANGE_PRESETS.map((p) => (
+              <Preset key={p} type="button" $on={preset === p} onClick={() => applyPreset(p)}>
+                {p}
+              </Preset>
+            ))}
+          </Presets>
+        </Tools>
+      </PriceStage>
+      <StudyPane $h={72}>
+        <StudyTag>
+          RSI 14 <b>{rsiNow != null ? rsiNow.toFixed(1) : '—'}</b>
+          <span style={{ color: 'var(--text-muted)', fontWeight: 600 }}> · 70 / 30</span>
+        </StudyTag>
+        <Host ref={rsiHostRef} />
+      </StudyPane>
+      <StudyPane $h={88}>
+        <StudyTag>
+          MACD 12 26 9 <b>{macdNow != null ? `${macdNow >= 0 ? '+' : ''}${macdNow.toFixed(3)}` : '—'}</b>
+        </StudyTag>
+        <Host ref={macdHostRef} />
+      </StudyPane>
     </Wrap>
   );
 }

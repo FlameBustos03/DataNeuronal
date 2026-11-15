@@ -9,6 +9,39 @@ export const BAR_SPACING = {
 export const DEFAULT_VISIBLE = 80;
 export const RIGHT_OFFSET = 6;
 
+/** TradingView-like chrome. Dark stays the night desk; light matches the day tokens. */
+export function chartChrome(isDark) {
+  if (isDark) {
+    return {
+      background: '#131722',
+      text: '#D1D4DC',
+      grid: '#1E222D',
+      border: '#2A2E39',
+      cross: 'rgba(41,98,255,0.5)',
+      label: '#2962FF',
+    };
+  }
+  return {
+    background: '#FFFFFF',
+    text: '#131722',
+    grid: '#E6E9F0',
+    border: '#D6DAE3',
+    cross: 'rgba(41,98,255,0.55)',
+    label: '#2962FF',
+  };
+}
+
+/** Snap CSS size to the device pixel grid so the canvas is not resampled (blur). */
+export function crispChartSize(width, height, dpr = 1) {
+  const ratio = Number.isFinite(dpr) && dpr > 0 ? dpr : 1;
+  const snap = (n) => {
+    const v = Number(n);
+    if (!Number.isFinite(v) || v <= 0) return 1;
+    return Math.max(1, Math.round(v * ratio) / ratio);
+  };
+  return { width: snap(width), height: snap(height), devicePixelRatio: ratio };
+}
+
 export const RANGE_PRESETS = ['1D', '5D', '1M', '3M', '6M', 'YTD', '1Y', 'ALL'];
 
 const INTERVAL_MS = {
@@ -174,5 +207,76 @@ export function buildIndicatorSeries(candles) {
     bbMid: pack(sma),
     bbUpper: pack(upper),
     bbLower: pack(lower),
+  };
+}
+
+function wilderRsi(closes, period = 14) {
+  const out = new Array(closes.length).fill(null);
+  if (closes.length <= period) return out;
+  let gain = 0;
+  let loss = 0;
+  for (let i = 1; i <= period; i++) {
+    const d = closes[i] - closes[i - 1];
+    if (d >= 0) gain += d;
+    else loss -= d;
+  }
+  gain /= period;
+  loss /= period;
+  const rsiAt = () => (loss === 0 ? 100 : 100 - 100 / (1 + gain / loss));
+  out[period] = rsiAt();
+  for (let i = period + 1; i < closes.length; i++) {
+    const d = closes[i] - closes[i - 1];
+    gain = (gain * (period - 1) + (d > 0 ? d : 0)) / period;
+    loss = (loss * (period - 1) + (d < 0 ? -d : 0)) / period;
+    out[i] = rsiAt();
+  }
+  return out;
+}
+
+function emaOnValues(values, period) {
+  const out = new Array(values.length).fill(null);
+  const idx = [];
+  for (let i = 0; i < values.length; i++) if (values[i] != null && Number.isFinite(values[i])) idx.push(i);
+  if (idx.length < period) return out;
+  let sum = 0;
+  for (let k = 0; k < period; k++) sum += values[idx[k]];
+  let prev = sum / period;
+  out[idx[period - 1]] = prev;
+  const alpha = 2 / (period + 1);
+  for (let k = period; k < idx.length; k++) {
+    prev = values[idx[k]] * alpha + prev * (1 - alpha);
+    out[idx[k]] = prev;
+  }
+  return out;
+}
+
+/** RSI 14 + MACD 12/26/9 aligned to candle times, for stacked study panes. */
+export function buildStudySeries(candles) {
+  const mapped = mapCandles(candles);
+  const closes = mapped.ohlc.map((b) => b.close);
+  const times = mapped.ohlc.map((b) => b.time);
+  const rsi = wilderRsi(closes, 14);
+  const fast = emaSeries(closes, 12);
+  const slow = emaSeries(closes, 26);
+  const macd = closes.map((_, i) =>
+    fast[i] != null && slow[i] != null ? fast[i] - slow[i] : null
+  );
+  const signal = emaOnValues(macd, 9);
+  const hist = macd.map((m, i) => (m != null && signal[i] != null ? m - signal[i] : null));
+  const line = (arr) =>
+    times
+      .map((time, i) => (arr[i] == null || !Number.isFinite(arr[i]) ? null : { time, value: arr[i] }))
+      .filter(Boolean);
+  return {
+    rsi: line(rsi),
+    macd: line(macd),
+    signal: line(signal),
+    hist: times
+      .map((time, i) =>
+        hist[i] == null || !Number.isFinite(hist[i])
+          ? null
+          : { time, value: hist[i], color: hist[i] >= 0 ? 'rgba(38,166,154,0.85)' : 'rgba(239,83,80,0.85)' }
+      )
+      .filter(Boolean),
   };
 }
