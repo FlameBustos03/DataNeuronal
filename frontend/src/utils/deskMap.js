@@ -1,9 +1,9 @@
 import {
   Atom,
   BarChart3,
-  Bell,
   BookOpen,
   CandlestickChart,
+  Library,
   Compass,
   Globe,
   Grid3x3,
@@ -20,8 +20,9 @@ import {
  * Single source of truth for QuantumNeuronalView information architecture.
  * Sidebar, TopBar, Command Palette, ContextRail and StatusLine all read this.
  *
- * Section ids stay stable (main, bubbles, notifications, heatmaps, …)
- * so hotkeys, aliases and persisted links keep working.
+ * Section ids stay stable (main, bubbles, heatmaps, …) so hotkeys, aliases and
+ * persisted links keep working. `notifications` is an alias: it opens the alert
+ * menu on the Market chart (App SECTION_ALIASES).
  */
 
 export const FAMILIES = [
@@ -82,18 +83,6 @@ export const MODULES = [
     next: ['main', 'bubbles', 'quant'],
   },
   {
-    id: 'notifications',
-    family: 'trade',
-    icon: Bell,
-    label: 'Alerts',
-    sub: 'Triggers live',
-    hint: 'N',
-    what: 'Reglas de precio, % y estructura',
-    now: 'Qué está armado y qué ya disparó',
-    why: 'El desk avisa; tú no vigilas 24h a ojo',
-    next: ['main', 'flow', 'notebook'],
-  },
-  {
     id: 'bubbles',
     family: 'intelligence',
     icon: Network,
@@ -151,7 +140,19 @@ export const MODULES = [
     what: 'Forecast, indicadores, estructura y patrones',
     now: 'La mesa activa (Forecast, Confluence…)',
     why: 'Detalle del veredicto — tabs, no scroll infinito',
-    next: ['quant', 'main', 'notebook'],
+    next: ['quant', 'glossary', 'notebook'],
+  },
+  {
+    id: 'glossary',
+    family: 'analyze',
+    icon: Library,
+    label: 'Glosario',
+    sub: 'Para qué sirve cada métrica',
+    hint: 'L',
+    what: 'Definición de métricas en uso y posibles',
+    now: 'Qué mide, cómo leerla y dónde vive en el desk',
+    why: 'Un número sin definición no es una decisión',
+    next: ['analysis', 'quant', 'main'],
   },
   {
     id: 'stream',
@@ -229,6 +230,7 @@ export const HOTKEY_MAP = {
   f: 'flow',
   h: 'heatmaps',
   a: 'analysis',
+  l: 'glossary',
   i: 'intel',
   c: 'chats',
   v: 'stream',
@@ -239,7 +241,7 @@ export const HOTKEY_MAP = {
   g: 'screener',
 };
 
-export const HOTKEY_HINT = '⌘K · M F K G N · T H I · Q A · V C · J E D';
+export const HOTKEY_HINT = '⌘K · M F K G N · T H I · Q A L · V C · J E D';
 
 const MODULE_INDEX = Object.fromEntries(MODULES.map((m) => [m.id, m]));
 const FAMILY_INDEX = Object.fromEntries(FAMILIES.map((f) => [f.id, f]));

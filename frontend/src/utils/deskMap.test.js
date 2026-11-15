@@ -12,10 +12,13 @@ describe('deskMap IA', () => {
     expect(HOTKEY_MAP.m).toBe('main');
     expect(HOTKEY_MAP.t).toBe('bubbles');
     expect(HOTKEY_MAP.n).toBe('notifications');
+    expect(MODULES.some((m) => m.id === 'notifications')).toBe(false);
     expect(HOTKEY_MAP.h).toBe('heatmaps');
     expect(HOTKEY_MAP.v).toBe('stream');
     expect(HOTKEY_MAP.d).toBe('data');
     expect(HOTKEY_MAP.g).toBe('screener');
+    expect(HOTKEY_MAP.l).toBe('glossary');
+    expect(moduleOf('glossary').family).toBe('analyze');
     expect(moduleOf('data').family).toBe('desk');
   });
 
