@@ -496,13 +496,56 @@ const Foot = styled.footer`
   color: var(--text-muted);
   line-height: 1.5;
 
-  a {
+  a, button {
     color: var(--text-secondary);
     text-decoration: none;
     margin-right: 12px;
+    background: none;
+    border: none;
+    padding: 0;
+    font: inherit;
+    cursor: pointer;
     &:hover { color: var(--text); }
   }
   .legal { flex: 1; min-width: 240px; max-width: 62ch; }
+`;
+
+const LEGAL = {
+  terms: {
+    title: 'Terms',
+    body: 'QuantBoard es un desk de práctica (paper) en este navegador. No abre órdenes en un broker, no custodia dinero y no es una oferta de servicios de inversión.',
+  },
+  privacy: {
+    title: 'Privacy',
+    body: 'La cuenta, la watchlist y el journal se guardan en localStorage de este navegador. No hay sesión cifrada en un servidor. No subas contraseñas que uses en otro sitio.',
+  },
+  risk: {
+    title: 'Risk Disclosure',
+    body: 'Operar implica riesgo de pérdida. Los datos se etiquetan LIVE, DELAYED o EJEMPLO. El tape de esta página de inicio es de muestra. Nada aquí es consejo financiero.',
+  },
+};
+
+const LegalSheet = styled.div`
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  background: rgba(0, 0, 0, 0.55);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 24px;
+
+  article {
+    width: min(560px, 100%);
+    background: var(--surface);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 18px 18px 16px;
+  }
+  h2 { margin: 0 0 8px; font-size: 16px; }
+  p { margin: 0 0 14px; font-size: 13px; line-height: 1.5; color: var(--text-secondary); }
+  button { margin: 0; }
 `;
 
 const Boot = styled.div`
@@ -560,6 +603,7 @@ function RevealedBlock({ flip, id, children }) {
 
 export default function LandingPage({ onEnter, onRegister, onSuccess }) {
   const [busy, setBusy] = useState(false);
+  const [doc, setDoc] = useState(null);
   const scroller = useRef(null);
 
   const jump = (id) => (e) => {
@@ -599,11 +643,8 @@ export default function LandingPage({ onEnter, onRegister, onSuccess }) {
           </NavLink>
         </nav>
         <NavCtas>
-          <Btn type="button" $text onClick={onEnter} disabled={busy}>
-            Sign In
-          </Btn>
           <Btn type="button" onClick={onEnter} disabled={busy}>
-            Enter Terminal
+            Entrar
             <ArrowRight />
           </Btn>
         </NavCtas>
@@ -622,10 +663,6 @@ export default function LandingPage({ onEnter, onRegister, onSuccess }) {
             Neural Tree · Quant · Order Flow · Live data — one terminal, one verdict.
           </p>
           <CtaRow>
-            <Btn type="button" $lg onClick={onEnter} disabled={busy}>
-              <LogIn />
-              Enter Terminal
-            </Btn>
             <Btn type="button" $lg $ghost onClick={guest} disabled={busy}>
               <User />
               Continue as Guest
@@ -646,7 +683,7 @@ export default function LandingPage({ onEnter, onRegister, onSuccess }) {
               <Waves /> Order Flow
             </Badge>
             <Badge>
-              <Shield /> Encrypted session
+              <Shield /> Sesión en este navegador
             </Badge>
           </Trust>
         </Copy>
@@ -799,9 +836,6 @@ export default function LandingPage({ onEnter, onRegister, onSuccess }) {
           <p>Sign in, create a local account, or continue as guest.</p>
         </div>
         <div className="actions">
-          <Btn type="button" $lg onClick={onEnter} disabled={busy}>
-            <LogIn /> Enter Terminal
-          </Btn>
           <Btn type="button" $lg $ghost onClick={guest} disabled={busy}>
             <User /> Continue as Guest
           </Btn>
@@ -811,15 +845,15 @@ export default function LandingPage({ onEnter, onRegister, onSuccess }) {
       <Foot>
         <BrandLogo size={28} tagline />
         <div className="legal">
-          <a href="#terms" onClick={(e) => e.preventDefault()}>
+          <button type="button" onClick={() => setDoc('terms')}>
             Terms
-          </a>
-          <a href="#privacy" onClick={(e) => e.preventDefault()}>
+          </button>
+          <button type="button" onClick={() => setDoc('privacy')}>
             Privacy
-          </a>
-          <a href="#risk" onClick={(e) => e.preventDefault()}>
+          </button>
+          <button type="button" onClick={() => setDoc('risk')}>
             Risk Disclosure
-          </a>
+          </button>
           <div>
             © QuantBoard. Paper desk only. Not investment advice. Trading involves
             risk of loss. Market data is labelled LIVE or DELAYED. Tape on this page is
@@ -827,6 +861,16 @@ export default function LandingPage({ onEnter, onRegister, onSuccess }) {
           </div>
         </div>
       </Foot>
+
+      {doc && LEGAL[doc] && (
+        <LegalSheet role="dialog" aria-modal="true" aria-label={LEGAL[doc].title} onClick={() => setDoc(null)}>
+          <article onClick={(e) => e.stopPropagation()}>
+            <h2>{LEGAL[doc].title}</h2>
+            <p>{LEGAL[doc].body}</p>
+            <button type="button" onClick={() => setDoc(null)}>Cerrar</button>
+          </article>
+        </LegalSheet>
+      )}
 
       {busy && (
         <Boot>

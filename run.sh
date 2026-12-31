@@ -4,7 +4,7 @@
 
 set -e
 
-PROJECT_DIR="<project-root>"
+PROJECT_DIR="$(cd "$(dirname "$0")" && pwd)"
 VENV_DIR="$PROJECT_DIR/venv"
 
 # Colors for output

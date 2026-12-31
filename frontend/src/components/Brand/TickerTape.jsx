@@ -72,7 +72,7 @@ export default function TickerTape({ compact = false }) {
         <Item key={t.s} $up={t.up} $live={t.live}>
           <span className="sym">{t.s}</span>
           <span className="chg">{t.chg}</span>
-          <span className="feed">{t.live ? 'LIVE' : 'DELAYED'}</span>
+          <span className="feed">EJEMPLO</span>
         </Item>
       ))}
     </>

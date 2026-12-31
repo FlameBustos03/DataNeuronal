@@ -750,7 +750,7 @@ export default function LoginGate({ onSuccess, initialMode = 'login', onBack }) 
 
           <Micro>
             <span>
-              <ShieldCheck /> Encrypted session
+              <ShieldCheck /> Sesión en este navegador
             </span>
             <span>LIVE / DELAYED labelled</span>
             <span>PAPER · local</span>

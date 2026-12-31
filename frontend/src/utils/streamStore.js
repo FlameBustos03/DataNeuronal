@@ -476,7 +476,7 @@ export function seedChatTick(id) {
     kind: 'sim',
   });
   if (st.viewers != null) {
-    st.viewers = Math.max(1, st.viewers + Math.round((Math.random() - 0.4) * 8));
+    st.viewers = 0;
     write();
   }
 }

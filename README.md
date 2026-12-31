@@ -28,7 +28,7 @@ source venv/bin/activate
 VECLIB_MAXIMUM_THREADS=1 python3 backend/app.py
 
 # Terminal 2 — frontend (port 3000)
-cd <project-root>/frontend
+cd ./frontend
 npm start
 ```
 

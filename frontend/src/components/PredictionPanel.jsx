@@ -1,10 +1,11 @@
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import styled from 'styled-components';
 import {
   ComposedChart, Line, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, ReferenceLine,
 } from 'recharts';
 import { TrendingUp, TrendingDown, Target, Clock3 } from 'lucide-react';
 import { useLiveCandles, isLiveSymbol } from '../hooks/useLiveMarket';
+import { getLinked, subscribeLink } from '../utils/linkBus';
 import { computeIndicatorPack, evaluateTradeSignal } from '../utils/tradeSignals';
 import { LoadingCenter, StatusBanner } from './common/LoadState';
 
@@ -169,7 +170,9 @@ function buildLiveForecast(candles, signal) {
 
 export default function PredictionPanel({ activeAsset = 'BTCUSD' }) {
   const live = isLiveSymbol(activeAsset);
-  const { candles, status, retry } = useLiveCandles(live ? activeAsset : null, '15m', 120);
+  const [tf, setTf] = useState(() => getLinked().interval || '15m');
+  useEffect(() => subscribeLink((d) => { if (d?.interval) setTf(d.interval); }), []);
+  const { candles, status, retry } = useLiveCandles(live ? activeAsset : null, tf, 120);
   const pack = useMemo(() => (live ? computeIndicatorPack(candles) : null), [live, candles]);
   const signal = useMemo(
     () =>
@@ -239,7 +242,7 @@ export default function PredictionPanel({ activeAsset = 'BTCUSD' }) {
       <Head>
         <h1>
           <Target size={16} color="var(--primary)" />
-          Forecast · {String(activeAsset).toUpperCase()} · {model.horizon}d
+          Forecast · {String(activeAsset).toUpperCase()} · {tf} · {model.horizon}d
         </h1>
         <SourceBadge $demo={status !== 'live'}>
           {status === 'live' ? 'Live path · indicators' : status}
@@ -249,12 +252,12 @@ export default function PredictionPanel({ activeAsset = 'BTCUSD' }) {
       <HeroRow>
         <HeroCard $tone={model.tone === 'up' ? 'up' : model.tone === 'down' ? 'down' : 'neutral'}>
           <span className="k">
-            {up ? <TrendingUp size={12} /> : <TrendingDown size={12} />} Bias
+            {up ? <TrendingUp size={12} /> : <TrendingDown size={12} />} Ruta
           </span>
-          <span className="v">{model.action}</span>
+          <span className="v">{up ? 'Arriba' : 'Abajo'}</span>
           <span className="sub">
             {up ? '+' : ''}
-            {model.movePct.toFixed(2)}% path to D+{model.horizon}
+            {model.movePct.toFixed(2)}% path to D+{model.horizon}. El veredicto COMPRA/VENTA es el del chart, no esta ruta.
           </span>
         </HeroCard>
 

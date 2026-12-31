@@ -1,8 +1,8 @@
 /** Candle size / density for Lightweight Charts timeScale.barSpacing */
 
 export const BAR_SPACING = {
-  min: 4,
-  max: 42,
+  min: 1,
+  max: 48,
   default: 12,
 };
 

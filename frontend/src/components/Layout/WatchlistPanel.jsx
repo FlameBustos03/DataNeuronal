@@ -191,7 +191,6 @@ export default function WatchlistPanel({
   onRemove,
 }) {
   const [q, setQ] = useState('');
-  const live = streamStatus === 'live';
   const filtered = useMemo(() => {
     const s = q.trim().toLowerCase();
     const list = [...items].sort((a, b) => Number(b.pinned) - Number(a.pinned));
@@ -201,9 +200,9 @@ export default function WatchlistPanel({
 
   return (
     <Panel>
-      <Head title="Tu lista, no un demo estático">
+      <Head title={`Feed ${streamStatus}. LIVE solo si hay precio de Binance. Sin precio no se marca LIVE.`}>
         <span>Watchlist</span>
-        <LiveDot $live={live}>{live ? 'Live · Binance' : streamStatus}</LiveDot>
+        <LiveDot $live={false}>LIVE / DLY / REF</LiveDot>
       </Head>
       <SearchRow>
         <div className="wrap">
@@ -242,6 +241,9 @@ export default function WatchlistPanel({
           const liveSym = isLiveSymbol(item.symbol);
           const px = Number(price);
           const ch = Number(change);
+          const hasPx = Number.isFinite(px) && px > 0;
+          const delayed = t?.source === 'yahoo' || t?.source === 'finnhub' || t?.feed === 'DELAYED' || t?.data_source === 'delayed';
+          const tag = !hasPx ? '—' : liveSym ? 'LIVE' : delayed ? 'DLY' : 'REF';
           return (
             <Row key={item.symbol} $active={activeSymbol === item.symbol}>
               <IconMini $on={item.pinned} type="button" title="Pin" onClick={() => onPin?.(item.symbol)}>
@@ -253,7 +255,7 @@ export default function WatchlistPanel({
                 onClick={() => onSelect?.({ ...item, price, change })}
               >
                 <span className="ticker">{item.symbol}</span>
-                <span className="tag">{liveSym ? 'LIVE' : (t?.source === 'yahoo' || t?.source === 'finnhub' || t?.feed === 'DELAYED' || t?.data_source === 'delayed') ? 'DLY' : 'REF'}</span>
+                <span className="tag">{tag}</span>
               </Hit>
               <Price>{px > 0 ? fmtPrice(px) : '—'}</Price>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 2 }}>

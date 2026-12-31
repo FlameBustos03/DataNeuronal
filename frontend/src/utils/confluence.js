@@ -8,8 +8,8 @@
 export const ACTIONS = ['COMPRA', 'VENTA', 'ESPERAR', 'SEÑALES MIXTAS'];
 
 const ORIGIN_RANK = {
+  chart: 5,
   quant: 4,
-  chart: 3,
   analysis: 3,
   tree: 2,
   flow: 2,
@@ -175,6 +175,7 @@ export function evaluateConfluence(packResults = {}, classicSignal = null, extra
     bearCount: bear.length,
     symbol,
     origin: extras.origin || null,
+    interval: extras.interval || null,
     updatedAt: Date.now(),
   };
 }

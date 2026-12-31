@@ -484,7 +484,7 @@ export default function StreamPlayer({
             <Chip $tone={stream.kind === 'news' ? 'down' : stream.kind === 'education' ? 'primary' : 'up'}>
               {kindBadge(stream.kind)}
             </Chip>
-            {live ? <Chip $tone="up">{fmtViewers(stream.viewers)} watching</Chip> : null}
+            {live ? <Chip $tone="warn">DEMO · sin audiencia</Chip> : null}
           </h1>
           <div className="sub">
             {stream.host}
@@ -588,7 +588,7 @@ export default function StreamPlayer({
         <ChatCol>
           <ChatHead>
             Live chat
-            {stream.chatMuted ? <Chip $tone="warn">slow / mute</Chip> : <span>{fmtViewers(stream.viewers)}</span>}
+            {stream.chatMuted ? <Chip $tone="warn">slow / mute</Chip> : <span>DEMO</span>}
           </ChatHead>
           <ChatList
             ref={listRef}

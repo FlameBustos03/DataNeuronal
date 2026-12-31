@@ -107,8 +107,9 @@ export default function AnalysisWorkspace({
 
   useEffect(
     () =>
-      subscribeLink(({ symbol: next, source }) => {
+      subscribeLink(({ symbol: next, source, interval: nextTf }) => {
         if (next && source !== 'analysis') setSymbol(next);
+        if (nextTf) setIntervalId(nextTf);
       }),
     []
   );

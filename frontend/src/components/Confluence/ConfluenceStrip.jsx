@@ -149,7 +149,7 @@ export default function ConfluenceStrip({
     });
   }, [symbol]);
 
-  const v = verdictProp || bus;
+  const v = bus?.action ? bus : verdictProp;
   const tone = v?.tone || 'neutral';
   const action = v?.action || 'ESPERAR';
   const reasons = (v?.reasons || []).slice(0, 5);
@@ -196,7 +196,10 @@ export default function ConfluenceStrip({
     <Wrap $tone={tone} data-testid="confluence-strip">
       <Row>
         <Target size={12} color="var(--text-muted)" />
-        <Action $tone={tone}>{action}</Action>
+        <Action $tone={tone}>
+          {action}
+          {v?.interval ? ` · ${v.interval}` : ''}
+        </Action>
         <Score>
           {v?.score100 ?? '—'}
           <span style={{ color: 'var(--text-muted)', fontWeight: 500 }}> /100</span>

@@ -16,6 +16,13 @@ export function publishConfluence(verdict) {
   const next = { ...verdict, symbol, updatedAt: verdict.updatedAt || Date.now() };
   const prev = bySymbol.get(symbol);
   if (
+    prev?.origin === 'chart' &&
+    next.origin !== 'chart' &&
+    Date.now() - (prev.updatedAt || 0) < 120_000
+  ) {
+    return prev;
+  }
+  if (
     prev &&
     originRank(prev.origin) > originRank(next.origin) &&
     Date.now() - (prev.updatedAt || 0) < HOLD_MS

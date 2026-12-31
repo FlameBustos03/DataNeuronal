@@ -133,7 +133,7 @@ python3 backend/app.py
 
 ### Terminal 2 - Frontend
 ```bash
-cd <project-root>/frontend
+cd ./frontend
 npm start
 ```
 

@@ -26,11 +26,11 @@ import { getSubtreeMeta } from '../utils/treeGraph';
 import { classifyRegime } from '../utils/marketRegime';
 import { runAdvancedPack } from '../utils/advancedIndicators';
 import { evaluateConfluence } from '../utils/confluence';
-import { publishConfluence } from '../utils/confluenceBus';
+import { publishConfluence, getConfluence, subscribeConfluence } from '../utils/confluenceBus';
+import { getLinked, linkSymbol, subscribeLink } from '../utils/linkBus';
 import ConfluenceStrip from './Confluence/ConfluenceStrip';
 import TreeChartDock from './Tree/TreeChartDock';
 import { pinSignal } from '../utils/chatStore';
-import { linkSymbol, getLinked, subscribeLink } from '../utils/linkBus';
 import { AlertManager } from '../utils/alerts';
 import { LoadingCenter, StatusBanner } from './common/LoadState';
 import OrganismBanner from './common/OrganismBanner';
@@ -640,7 +640,9 @@ export default function NeuralTreeVisualization({
   const insightSymbol =
     selected?.type === 'asset' && selected?.live ? selected.symbol : null;
   const dockSymbol = insightSymbol || (isLiveSymbol(linked) ? linked : 'BTCUSD');
-  const { candles, status: candleStatus } = useLiveCandles(dockSymbol, '5m', 120);
+  const [deskTf, setDeskTf] = useState(() => getLinked().interval || '5m');
+  useEffect(() => subscribeLink((d) => { if (d?.interval) setDeskTf(d.interval); }), []);
+  const { candles, status: candleStatus } = useLiveCandles(dockSymbol, deskTf, 120);
   const dockPack = useMemo(() => computeIndicatorPack(candles), [candles]);
 
   const liveSignal = useMemo(() => {
@@ -664,6 +666,7 @@ export default function NeuralTreeVisualization({
       const conf = evaluateConfluence(adv, classic, {
         symbol: selected.symbol,
         origin: 'tree',
+        interval: deskTf,
         lastPrice: selected.price,
         treeBias: selected.changePct,
       });
@@ -697,9 +700,22 @@ export default function NeuralTreeVisualization({
 
   useEffect(() => {
     if (liveSignal?.symbol && liveSignal.action && !liveSignal.insufficient) {
-      publishConfluence(liveSignal);
+      publishConfluence({ ...liveSignal, interval: deskTf });
     }
-  }, [liveSignal]);
+  }, [liveSignal, deskTf]);
+
+  const [busRev, setBusRev] = useState(0);
+  useEffect(() => subscribeConfluence(() => setBusRev((n) => n + 1)), []);
+  const viewSignal = useMemo(() => {
+    if (!liveSignal?.symbol) return liveSignal;
+    const shared = getConfluence(liveSignal.symbol);
+    if (!shared?.action) return liveSignal;
+    return {
+      ...liveSignal,
+      ...shared,
+      reasons: shared.reasons?.length ? shared.reasons : liveSignal.reasons,
+    };
+  }, [liveSignal, busRev]);
 
   // D3 render
   useEffect(() => {
@@ -1057,7 +1073,7 @@ export default function NeuralTreeVisualization({
           />
         )}
 
-        {selected && liveSignal && (
+        {selected && viewSignal && (
           <Drawer>
             <DrawerHead>
               <div>
@@ -1072,21 +1088,21 @@ export default function NeuralTreeVisualization({
               </CloseBtn>
             </DrawerHead>
 
-            <SignalBadge $tone={liveSignal.tone}>
+            <SignalBadge $tone={viewSignal.tone}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                 <Target size={16} />
-                <span className="action">{liveSignal.action}</span>
+                <span className="action">{viewSignal.action}</span>
               </div>
               <div className="meta">
-                {liveSignal.insufficient
+                {viewSignal.insufficient
                   ? 'Insufficient data'
-                  : liveSignal.mixed
+                  : viewSignal.mixed
                   ? 'Señales mixtas'
-                  : `Confianza ${liveSignal.confidence}% · score ${liveSignal.score100 ?? '—'}/100`}
+                  : `Confianza ${viewSignal.confidence}% · score ${viewSignal.score100 ?? '—'}/100${viewSignal.interval ? ` · ${viewSignal.interval}` : ''}`}
                 {insightSymbol && candleStatus === 'connecting' ? ' · calculando…' : ''}
               </div>
-              {!liveSignal.insufficient && (
-                <ConfTrack $pct={liveSignal.score100 || liveSignal.confidence} $tone={liveSignal.tone}>
+              {!viewSignal.insufficient && (
+                <ConfTrack $pct={viewSignal.score100 || viewSignal.confidence} $tone={viewSignal.tone}>
                   <div />
                 </ConfTrack>
               )}
@@ -1096,28 +1112,28 @@ export default function NeuralTreeVisualization({
               <ConfluenceStrip
                 compact
                 symbol={selected.symbol}
-                verdict={liveSignal}
+                verdict={viewSignal}
                 onAddToNotebook={onAddToNotebook}
                 onOpenFlow={onOpenFlow}
                 lastPrice={selected.price}
               />
             )}
 
-            <StoryBlock $tone={liveSignal.tone} key={`${selected.id}-${liveSignal.action}`}>
-              {storyLine(selected, liveSignal)}
+            <StoryBlock $tone={viewSignal.tone} key={`${selected.id}-${viewSignal.action}`}>
+              {storyLine(selected, viewSignal)}
             </StoryBlock>
 
             <div style={{ padding: '0 12px 4px', fontSize: 10, fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>
               Por qué este estado
             </div>
             <Reasons>
-              {(liveSignal.reasons || []).map((r, i) => (
+              {(viewSignal.reasons || []).map((r, i) => (
                 <li key={i} style={{ animationDelay: `${120 + i * 160}ms` }}>{r}</li>
               ))}
             </Reasons>
-            {liveSignal.invalidation && (
+            {viewSignal.invalidation && (
               <DrawerMeta style={{ color: 'var(--warning)' }}>
-                Invalidación: {liveSignal.invalidation}
+                Invalidación: {viewSignal.invalidation}
               </DrawerMeta>
             )}
 
@@ -1157,12 +1173,12 @@ export default function NeuralTreeVisualization({
                 onClick={() =>
                   onAddToNotebook({
                     symbol: selected.symbol,
-                    side: liveSignal?.action === 'VENTA' ? 'SELL' : liveSignal?.action === 'COMPRA' ? 'BUY' : undefined,
+                    side: viewSignal?.action === 'VENTA' ? 'SELL' : viewSignal?.action === 'COMPRA' ? 'BUY' : undefined,
                     source: 'tree',
                     setup: 'quant',
                     confluences: ['tree'],
                     title: `${selected.symbol} · Tree`,
-                    notes: (liveSignal?.reasons || []).slice(0, 3).map((r) => `- ${r}`).join('\n'),
+                    notes: (viewSignal?.reasons || []).slice(0, 3).map((r) => `- ${r}`).join('\n'),
                   })
                 }
               >
@@ -1170,19 +1186,19 @@ export default function NeuralTreeVisualization({
                 Add to Notebook
               </TradeCta>
             )}
-            {selected.symbol && liveSignal && !liveSignal.insufficient && (
+            {selected.symbol && viewSignal && !viewSignal.insufficient && (
               <TradeCta
                 type="button"
                 onClick={() => {
                   pinSignal({
                     room: 'signals',
                     symbol: selected.symbol,
-                    action: liveSignal.action,
-                    confidence: liveSignal.confidence,
-                    reasons: liveSignal.reasons,
+                    action: viewSignal.action,
+                    confidence: viewSignal.confidence,
+                    reasons: viewSignal.reasons,
                     origin: 'Neural Tree',
                   });
-                  AlertManager.success(`Señal ${selected.symbol} · ${liveSignal.action} anclada en Chats`);
+                  AlertManager.success(`Señal ${selected.symbol} · ${viewSignal.action} anclada en Chats`);
                   onOpenChats?.();
                 }}
               >
@@ -1205,7 +1221,7 @@ export default function NeuralTreeVisualization({
 
             <DrawerMeta>
               Última actualización:{' '}
-              {formatLocalTime(liveSignal.updatedAt || Date.now())}
+              {formatLocalTime(viewSignal.updatedAt || Date.now())}
               {' · '}
               Motivos derivados de indicadores / heat 24h (no noticias inventadas)
             </DrawerMeta>
@@ -1215,9 +1231,9 @@ export default function NeuralTreeVisualization({
       <TreeChartDock
         symbol={dockSymbol}
         candles={candles}
-        interval="5m"
+        interval={deskTf}
         status={candleStatus}
-        verdict={selected?.live ? liveSignal : null}
+        verdict={selected?.live ? viewSignal : null}
         lastPrice={liveStats[dockSymbol]?.price ?? selected?.price}
         onAddToNotebook={onAddToNotebook}
         onOpenFlow={onOpenFlow}

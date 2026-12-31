@@ -14,6 +14,7 @@ import { computeIndicatorPack, evaluateTradeSignal } from '../utils/tradeSignals
 import { runAdvancedPack } from '../utils/advancedIndicators';
 import { evaluateConfluence } from '../utils/confluence';
 import { publishConfluence } from '../utils/confluenceBus';
+import { linkSymbol } from '../utils/linkBus';
 import ConfluenceStrip from './Confluence/ConfluenceStrip';
 import { loadToggles } from '../utils/indicatorToggles';
 import { overlayLines, overlayMarkers, buildIndicatorSeries } from '../utils/chartView';
@@ -590,11 +591,16 @@ export default function MarketWorkstation({ onOpenTree, onOpenQuant, onOpenFlow,
       evaluateConfluence(advPack, tradeSignal, {
         symbol: symbol.symbol,
         origin: 'chart',
+        interval,
         lastPrice: liveTicker?.price,
         volumeSpike: Boolean(vp.spikes?.length),
       }),
-    [advPack, tradeSignal, symbol.symbol, liveTicker?.price, vp.spikes?.length]
+    [advPack, tradeSignal, symbol.symbol, interval, liveTicker?.price, vp.spikes?.length]
   );
+
+  useEffect(() => {
+    if (symbol?.symbol) linkSymbol(symbol.symbol, 'chart', { interval });
+  }, [symbol?.symbol, interval]);
 
   useEffect(() => {
     if (confluence?.symbol && !confluence.insufficient) publishConfluence(confluence);
@@ -809,7 +815,9 @@ export default function MarketWorkstation({ onOpenTree, onOpenQuant, onOpenFlow,
           {session.high != null && (
             <span>Sess <b>{fmt(session.high)}</b> / <b>{fmt(session.low)}</b></span>
           )}
-          <span>RSI <b>{stats?.rsi != null ? stats.rsi.toFixed(1) : '—'}</b></span>
+          <span title={`RSI del chart en ${interval}`}>
+            RSI {interval} <b>{stats?.rsi != null ? stats.rsi.toFixed(1) : '—'}</b>
+          </span>
           <span>EMA9 <b>{fmt(stats?.ema9)}</b></span>
           <span>EMA21 <b>{fmt(stats?.ema21)}</b></span>
           {vp.spikes?.length > 0 && (

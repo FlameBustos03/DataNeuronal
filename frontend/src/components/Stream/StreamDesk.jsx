@@ -232,13 +232,13 @@ function CardInner({ s, compact, clipCount }) {
         {compact ? (
           <>
             <span>{s.host}</span>
-            <span>{fmtViewers(s.viewers)}</span>
+            <span>DEMO</span>
           </>
         ) : (
           <>
             <div>
               {s.host}
-              {s.status === 'live' ? ` · ${fmtViewers(s.viewers)}` : ''}
+              {s.status === 'live' ? ' · DEMO' : ''}
             </div>
             <div className="row">
               {(s.tags || []).slice(0, 3).map((t) => (
@@ -401,7 +401,7 @@ export default function StreamDesk({
 
       {IS_DEMO_STREAM && (
         <InfoBar>
-          Modo DEMO LIVE: catálogo + chat locales. Cámara/pantalla = preview del host. TODO(provider): LiveKit / Mux / IVS / Cloudflare Stream.
+          Demo local: el catálogo y el chat no salen de este navegador. La cámara es solo una vista previa, no una transmisión.
         </InfoBar>
       )}
 

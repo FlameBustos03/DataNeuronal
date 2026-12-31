@@ -537,7 +537,7 @@ export default function Heatmap({ onOpenInTree, onOpenInChart, onOpenInQuant, on
                   <TrendingUp size={14} /> Zona verde · gainers
                 </h2>
                 <span className="stat">
-                  {greens.length} · amplitud {breadth == null ? '—' : `${Math.round(breadth * 100)}%`}
+                  {Math.min(CELLS, greens.length)} de {greens.length} · amplitud {breadth == null ? '—' : `${Math.round(breadth * 100)}%`}
                 </span>
               </ZoneHead>
               {greens.length ? (
@@ -566,7 +566,7 @@ export default function Heatmap({ onOpenInTree, onOpenInChart, onOpenInQuant, on
                   <TrendingDown size={14} /> Zona roja · losers
                 </h2>
                 <span className="stat">
-                  {reds.length} · {reds.length && filtered.length ? `${Math.round((reds.length / filtered.length) * 100)}%` : '—'}
+                  {Math.min(CELLS, reds.length)} de {reds.length} · {reds.length && filtered.length ? `${Math.round((reds.length / filtered.length) * 100)}%` : '—'}
                 </span>
               </ZoneHead>
               {reds.length ? (
@@ -617,8 +617,7 @@ export default function Heatmap({ onOpenInTree, onOpenInChart, onOpenInQuant, on
           </LegendRow>
 
           <Note>
-            Heat 5×5 = solo tape LIVE (Binance). GBPUSD/AUDUSD ahora entran si el par existe
-            en Binance. ETFs viven en Markets (REF / DELAYED), no aquí.
+            Cada zona es una matriz 5×5 (máximo 25). El “de N” es el tape filtrado; la cuadrícula no lo pinta entero. Solo feed LIVE (Binance). ETFs viven en Markets (REF / DELAYED), no aquí.
           </Note>
         </Body>
       )}

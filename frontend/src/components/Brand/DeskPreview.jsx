@@ -265,7 +265,7 @@ export default function DeskPreview({ fill = false, caption = 'Trusted by seriou
         1h
         <span className="live">
           <span className="dot" />
-          LIVE
+          EJEMPLO
         </span>
       </Top>
       <Quotes>
@@ -273,7 +273,7 @@ export default function DeskPreview({ fill = false, caption = 'Trusted by seriou
           <Quote key={t.s} $up={t.up} $live={t.live}>
             <div className="s">{t.s}</div>
             <div className="p">{t.chg}</div>
-            <div className="f">{t.live ? 'LIVE' : 'DELAYED'}</div>
+            <div className="f">EJEMPLO</div>
           </Quote>
         ))}
       </Quotes>
@@ -312,8 +312,8 @@ export default function DeskPreview({ fill = false, caption = 'Trusted by seriou
         </Heat>
         <Quant>
           <div>
-            <div className="v">COMPRA</div>
-            <div className="m">68% · BTCUSD · paper</div>
+            <div className="v">EJEMPLO</div>
+            <div className="m">No es el veredicto del desk</div>
           </div>
           <ul>
             <li>Regime aligned with tree cluster</li>

@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import styled, { keyframes } from 'styled-components';
 import { Network, AlertTriangle, MessagesSquare, CandlestickChart, BarChart3, Waves as FlowIcon, BookOpen } from 'lucide-react';
 import { useLiveCandles, isLiveSymbol } from '../../hooks/useLiveMarket';
@@ -8,7 +8,8 @@ import { useMultiTimeframe, mtfAlignment } from '../../hooks/useMultiTimeframe';
 import { computeIndicatorPack, evaluateTradeSignal } from '../../utils/tradeSignals';
 import { runAdvancedPack } from '../../utils/advancedIndicators';
 import { evaluateConfluence } from '../../utils/confluence';
-import { publishConfluence } from '../../utils/confluenceBus';
+import { publishConfluence, getConfluence, subscribeConfluence } from '../../utils/confluenceBus';
+import { getLinked, subscribeLink } from '../../utils/linkBus';
 import { computeQuantumModel } from '../../utils/quantumModel';
 import ConfluenceStrip from '../Confluence/ConfluenceStrip';
 import { pinSignal } from '../../utils/chatStore';
@@ -297,7 +298,9 @@ export default function QuantDesk({
   onOpenFlow,
   onAddToNotebook,
 }) {
-  const { candles, status, error, retry } = useLiveCandles(isLiveSymbol(symbol) ? symbol : null, '15m', 120);
+  const [tf, setTf] = useState(() => getLinked().interval || '15m');
+  useEffect(() => subscribeLink((d) => { if (d?.interval) setTf(d.interval); }), []);
+  const { candles, status, error, retry } = useLiveCandles(isLiveSymbol(symbol) ? symbol : null, tf, 120);
   const { liveStats, loading } = useNeuralTree();
   const { regime } = useMarketRegime();
   const { rows: mtf } = useMultiTimeframe(symbol);
@@ -321,10 +324,18 @@ export default function QuantDesk({
       evaluateConfluence(adv, classic, {
         symbol,
         origin: 'quant',
+        interval: tf,
         lastPrice: lastPxNum,
       }),
-    [adv, classic, symbol, lastPxNum]
+    [adv, classic, symbol, lastPxNum, tf]
   );
+
+  const [busRev, setBusRev] = useState(0);
+  useEffect(() => subscribeConfluence(() => setBusRev((n) => n + 1)), []);
+  const shown = useMemo(() => {
+    const shared = getConfluence(symbol);
+    return shared?.action ? shared : confluence;
+  }, [symbol, confluence, busRev]);
 
   useEffect(() => {
     if (confluence?.symbol && !confluence.insufficient) publishConfluence(confluence);
@@ -410,21 +421,21 @@ export default function QuantDesk({
           <div>
             <Card>
               <CardHead>Veredicto final · {symbol}</CardHead>
-              <Verdict $tone={confluence.tone || q.tone}>
-                <div className="k">Veredicto</div>
-                <div className="v">{confluence.action || verdict}</div>
+              <Verdict $tone={shown.tone || q.tone}>
+                <div className="k">Veredicto{shown.interval ? ` · ${shown.interval}` : ''}</div>
+                <div className="v">{shown.action || verdict}</div>
                 <div className="sub">
-                  {confluence.action === 'SEÑALES MIXTAS'
+                  {shown.action === 'SEÑALES MIXTAS'
                     ? 'Señales mixtas — el motor no colapsa. Operar aquí es pelear contra el conflicto.'
-                    : confluence.action === 'ESPERAR'
-                    ? `Sin confluencia suficiente (${confluence.confidence}%). No hay lado dominante.`
-                    : `Colapso a ${confluence.action} · score ${confluence.score100}/100 · régimen ${q.regime}`}
+                    : shown.action === 'ESPERAR'
+                    ? `Sin confluencia suficiente (${shown.confidence}%). No hay lado dominante.`
+                    : `Mismo veredicto del chart · ${shown.action} · score ${shown.score100}/100 · régimen ${q.regime}`}
                 </div>
               </Verdict>
               <WhyHead>Por qué este veredicto</WhyHead>
               <Why>
-                {((confluence.reasons || why).length
-                  ? confluence.reasons || why
+                {((shown.reasons || why).length
+                  ? shown.reasons || why
                   : ['Todavía no hay confluencia suficiente para justificar un lado.']
                 ).map((r) => (
                   <li key={r}>{r}</li>

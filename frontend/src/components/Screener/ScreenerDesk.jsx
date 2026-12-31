@@ -38,7 +38,7 @@ const Head = styled.div`
   border-bottom: 1px solid var(--border);
 `;
 
-const Row = styled.button`
+const Row = styled.div`
   display: grid;
   grid-template-columns: 88px 72px 56px 90px minmax(0, 1fr) 88px;
   gap: 8px;
@@ -154,7 +154,6 @@ export default function ScreenerDesk({
             {rows.slice(0, 40).map((r) => (
               <Row
                 key={r.symbol}
-                type="button"
                 onClick={() => {
                   onOpenChart?.(r.symbol);
                   onOpenTree?.(r.symbol);

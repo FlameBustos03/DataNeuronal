@@ -25,3 +25,20 @@ backend/.vscode/
 # editor/tool caches
 .clj-kondo/.cache/
 .lsp/.cache/
+
+# Security defaults
+.env
+.env*
+!.env.example
+*.local
+.local/
+*.pem
+*.key
+*.p12
+*.pfx
+*.sqlite
+*.db
+credentials.json
+service-account*
+.vercel
+*.zip

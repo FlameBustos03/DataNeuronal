@@ -180,8 +180,8 @@ export function roomPresence(roomId) {
   }));
   return {
     members,
-    online: members.filter((m) => m.online).length,
-    typing: members.find((m) => m.online && (idx + m.id.length) % 3 === 0)?.name || null,
+    online: 0,
+    typing: null,
   };
 }
 

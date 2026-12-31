@@ -423,12 +423,12 @@ export default function ChatsSection({
     <Page>
       <PageHead
         icon={MessagesSquare}
-        kicker="Live"
+        kicker="Desk"
         title={`Chats · ${meta.label}`}
-        subtitle="Qué: salas del desk. Qué importa: el pin COMPRA/VENTA. Acción: Chart, FLOW, QUANT o Notebook — no un callejón sin salida."
+        subtitle="Sala local de este navegador. Los nombres del roster son de muestra, no hay gente conectada."
       >
-        <Chip $tone="up">
-          <Users /> {presence.online} en línea
+        <Chip $tone="muted">
+          <Users /> Muestra local
         </Chip>
         <Chip $tone="warn" title="No hay backend de chat conectado: los mensajes viven en este navegador">
           LOCAL
@@ -572,7 +572,7 @@ export default function ChatsSection({
             )}
           </Scroller>
 
-          <Typing>{presence.typing ? `${presence.typing} está escribiendo…` : ''}</Typing>
+          <Typing />
 
           <Composer onSubmit={send}>
             <input

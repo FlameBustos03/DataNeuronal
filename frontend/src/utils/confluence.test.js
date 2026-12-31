@@ -55,6 +55,25 @@ describe('confluence bus', () => {
     expect(listConfluence()).toHaveLength(1);
   });
 
+  it('does not let another timeframe overwrite the chart verdict', () => {
+    publishConfluence({
+      symbol: 'BTCUSD',
+      action: 'VENTA',
+      origin: 'chart',
+      interval: '1m',
+      updatedAt: Date.now(),
+    });
+    publishConfluence({
+      symbol: 'BTCUSD',
+      action: 'ESPERAR',
+      origin: 'quant',
+      interval: '15m',
+      updatedAt: Date.now(),
+    });
+    expect(getConfluence('BTCUSD').action).toBe('VENTA');
+    expect(getConfluence('BTCUSD').interval).toBe('1m');
+  });
+
   it('lets Quant overwrite a weaker origin', () => {
     publishConfluence({ symbol: 'SOLUSD', action: 'ESPERAR', origin: 'screener', updatedAt: Date.now() - 1000 });
     publishConfluence({ symbol: 'SOLUSD', action: 'VENTA', origin: 'quant', updatedAt: Date.now() });

@@ -50,6 +50,7 @@ const Host = styled.div`
   height: 100%;
   min-height: 0;
   overflow: hidden;
+  touch-action: none;
 
   canvas {
     display: block;
@@ -201,6 +202,19 @@ function applyChartSize(chart, el) {
   chart.applyOptions(box);
 }
 
+const CHART_SCROLL = {
+  mouseWheel: false,
+  pressedMouseMove: true,
+  horzTouchDrag: true,
+  vertTouchDrag: false,
+};
+
+const CHART_SCALE = {
+  axisPressedMouseMove: { time: true, price: false },
+  mouseWheel: true,
+  pinch: true,
+};
+
 function makeStudyChart(el, isDark, { hideTime = false } = {}) {
   const chrome = chartChrome(isDark);
   const box = crispChartSize(el.clientWidth, el.clientHeight, window.devicePixelRatio || 1);
@@ -236,17 +250,8 @@ function makeStudyChart(el, isDark, { hideTime = false } = {}) {
       vertLine: { color: chrome.cross, width: 1, style: LineStyle.Dashed, labelBackgroundColor: chrome.label },
       horzLine: { color: chrome.cross, width: 1, style: LineStyle.Dashed, labelBackgroundColor: chrome.label },
     },
-    handleScroll: {
-      mouseWheel: false,
-      pressedMouseMove: true,
-      horzTouchDrag: true,
-      vertTouchDrag: false,
-    },
-    handleScale: {
-      axisPressedMouseMove: false,
-      mouseWheel: true,
-      pinch: true,
-    },
+    handleScroll: CHART_SCROLL,
+    handleScale: CHART_SCALE,
   });
   return chart;
 }
@@ -297,6 +302,8 @@ export default function TraderChart({
   const linesRef = useRef([]);
   const firstTimeRef = useRef(null);
   const lastLenRef = useRef(0);
+  const studyLenRef = useRef(0);
+  const studyKeyRef = useRef('');
   const olderTimer = useRef(null);
   const keyRef = useRef(dataKey);
   const needOlderRef = useRef(onNeedOlder);
@@ -406,17 +413,8 @@ export default function TraderChart({
         vertLine: { color: chrome.cross, width: 1, style: LineStyle.Dashed, labelBackgroundColor: chrome.label },
         horzLine: { color: chrome.cross, width: 1, style: LineStyle.Dashed, labelBackgroundColor: chrome.label },
       },
-      handleScroll: {
-        mouseWheel: false,
-        pressedMouseMove: true,
-        horzTouchDrag: true,
-        vertTouchDrag: false,
-      },
-      handleScale: {
-        axisPressedMouseMove: true,
-        mouseWheel: true,
-        pinch: true,
-      },
+      handleScroll: CHART_SCROLL,
+      handleScale: CHART_SCALE,
     });
 
     const candlesSeries = chart.addCandlestickSeries({
@@ -497,10 +495,16 @@ export default function TraderChart({
       if (syncing || !source) return;
       const range = source.timeScale().getVisibleLogicalRange();
       if (!range) return;
+      const spacing = clampSpacing(source.timeScale().options().barSpacing);
       syncing = true;
       [chart, rsiChartRef.current, macdChartRef.current].forEach((c) => {
         if (!c || c === source) return;
         try {
+          c.timeScale().applyOptions({
+            barSpacing: spacing,
+            minBarSpacing: BAR_SPACING.min,
+            rightOffset: RIGHT_OFFSET,
+          });
           c.timeScale().setVisibleLogicalRange(range);
         } catch {
           /* range not ready */
@@ -561,6 +565,11 @@ export default function TraderChart({
     };
     chart.timeScale().unsubscribeVisibleLogicalRangeChange(onRange);
     chart.timeScale().subscribeVisibleLogicalRangeChange(onMainRange);
+    const onStudyRange = (source) => () => linkRange(source);
+    const onRsiRange = onStudyRange(rsiChart);
+    const onMacdRange = onStudyRange(macdChart);
+    rsiChart?.timeScale().subscribeVisibleLogicalRangeChange(onRsiRange);
+    macdChart?.timeScale().subscribeVisibleLogicalRangeChange(onMacdRange);
 
     const resizeAll = () => {
       applyChartSize(chart, hostRef.current);
@@ -593,6 +602,8 @@ export default function TraderChart({
       try {
         chart.unsubscribeCrosshairMove(onCross);
         chart.timeScale().unsubscribeVisibleLogicalRangeChange(onMainRange);
+        rsiChart?.timeScale().unsubscribeVisibleLogicalRangeChange(onRsiRange);
+        macdChart?.timeScale().unsubscribeVisibleLogicalRangeChange(onMacdRange);
         chart.remove();
       } catch {
         /* already gone */
@@ -615,6 +626,8 @@ export default function TraderChart({
       bbLowerRef.current = null;
       linesRef.current = [];
       firstTimeRef.current = null;
+      studyLenRef.current = 0;
+      studyKeyRef.current = '';
     };
     // recreate on interval so timeVisible/secondsVisible stay honest
   }, [interval, readSpacing]);
@@ -682,21 +695,45 @@ export default function TraderChart({
   }, [mapped, dataKey]);
 
   useEffect(() => {
-    if (!rsiSeriesRef.current) return;
-    try {
-      rsiSeriesRef.current.setData(studies.rsi);
-      macdSeriesRef.current?.setData(studies.macd);
-      signalSeriesRef.current?.setData(studies.signal);
-      histSeriesRef.current?.setData(studies.hist);
-      const range = chartRef.current?.timeScale().getVisibleLogicalRange();
-      if (range) {
-        rsiChartRef.current?.timeScale().setVisibleLogicalRange(range);
-        macdChartRef.current?.timeScale().setVisibleLogicalRange(range);
+    const rsi = rsiSeriesRef.current;
+    if (!rsi) return;
+    const nextLen = studies.rsi.length;
+    const keyChanged = studyKeyRef.current !== dataKey;
+    const prevLen = studyLenRef.current;
+    const replace = keyChanged || prevLen === 0 || nextLen < prevLen || nextLen > prevLen + 1;
+    const push = (series, points) => {
+      if (!series) return;
+      if (!points.length) {
+        series.setData([]);
+        return;
       }
+      if (replace) series.setData(points);
+      else {
+        try {
+          series.update(points[points.length - 1]);
+        } catch {
+          series.setData(points);
+        }
+      }
+    };
+    try {
+      push(rsi, studies.rsi);
+      push(macdSeriesRef.current, studies.macd);
+      push(signalSeriesRef.current, studies.signal);
+      push(histSeriesRef.current, studies.hist);
+      if (replace) {
+        const range = chartRef.current?.timeScale().getVisibleLogicalRange();
+        if (range) {
+          rsiChartRef.current?.timeScale().setVisibleLogicalRange(range);
+          macdChartRef.current?.timeScale().setVisibleLogicalRange(range);
+        }
+      }
+      studyKeyRef.current = dataKey;
+      studyLenRef.current = nextLen;
     } catch {
       /* series not ready */
     }
-  }, [studies]);
+  }, [studies, dataKey]);
 
   useEffect(() => {
     const series = candleRef.current;
@@ -792,7 +829,7 @@ export default function TraderChart({
               <div className="chg" style={{ color: up ? 'var(--buy)' : 'var(--sell)' }}>
                 {up ? '+' : ''}
                 {Number(chg).toFixed(2)}%
-                {rsiNow != null ? ` · RSI ${rsiNow.toFixed(1)}` : ''}
+                {rsiNow != null ? ` · RSI ${interval} ${rsiNow.toFixed(1)}` : ''}
                 {macdNow != null ? ` · MACD ${macdNow >= 0 ? '+' : ''}${macdNow.toFixed(3)}` : ''}
               </div>
             </>
@@ -818,13 +855,13 @@ export default function TraderChart({
               </IconBtn>
             )}
           </ToolRow>
-          <Slider
+            <Slider
             type="range"
             min={BAR_SPACING.min}
             max={BAR_SPACING.max}
-            step="1"
+            step="0.5"
             value={spacing}
-            title={`Candle size / bar spacing: ${spacing.toFixed(0)}px`}
+            title="Arrastra para achicar o agrandar. Rueda = zoom, arrastre = desplazar. Igual en RSI y MACD."
             onChange={(e) => setBarSpacing(Number(e.target.value))}
           />
           <Presets>
