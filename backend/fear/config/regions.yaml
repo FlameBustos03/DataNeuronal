@@ -1,0 +1,209 @@
+# Initial fear-map catalog. Add a country block to extend coverage.
+# Languages: en, es, pt, de, fr, ja, zh.
+
+languages:
+  - en
+  - es
+  - pt
+  - de
+  - fr
+  - ja
+  - zh
+  - it
+  - nl
+
+topics:
+  war:
+    gdelt_themes:
+      - WAR
+      - ARMEDCONFLICT
+      - MILITARY
+      - TERROR
+      - KILL
+    keywords:
+      en: [war, invasion, airstrike, missile, troops, conflict, ceasefire]
+      es: [guerra, invasion, misil, tropas, conflicto, alto el fuego]
+      pt: [guerra, invasao, missil, tropas, conflito, cessar-fogo]
+      de: [krieg, invasion, rakete, truppen, konflikt, waffenruhe]
+      fr: [guerre, invasion, missile, troupes, conflit, cessez-le-feu]
+      ja: [戦争, 侵攻, ミサイル, 軍隊, 紛争, 停戦]
+      zh: [战争, 入侵, 导弹, 军队, 冲突, 停火]
+      it: [guerra, invasione, missile, truppe, conflitto, cessate il fuoco]
+      nl: [oorlog, invasie, raket, troepen, conflict, staakt-het-vuren]
+  tariffs:
+    gdelt_themes:
+      - ECON_TRADE
+      - TAX_ECON_TRADE
+      - EPU_CATS_TRADE
+    keywords:
+      en: [tariff, tariffs, trade war, import duty, sanctions, embargo]
+      es: [arancel, aranceles, guerra comercial, sancion, embargo]
+      pt: [tarifa, tarifas, guerra comercial, sancao, embargo]
+      de: [zoll, zoelle, handelskrieg, sanktion, embargo]
+      fr: [droit de douane, guerre commerciale, sanction, embargo]
+      ja: [関税, 貿易戦争, 制裁, 禁輸]
+      zh: [关税, 贸易战, 制裁, 禁运]
+      it: [dazio, dazi, guerra commerciale, sanzione, embargo]
+      nl: [tarief, tarieven, handelsoorlog, sanctie, embargo]
+  inflation:
+    gdelt_themes:
+      - ECON_INFLATION
+      - ECON_COST
+      - ECON_PRICE
+    keywords:
+      en: [inflation, cpi, prices rising, cost of living, stagflation]
+      es: [inflacion, ipc, costo de vida, precios]
+      pt: [inflacao, ipca, custo de vida, precos]
+      de: [inflation, teuerung, lebenshaltung, preise]
+      fr: [inflation, ipc, cout de la vie, prix]
+      ja: [インフレ, 物価, 消費者物価, 生活費]
+      zh: [通胀, 通货膨胀, 物价, 生活成本]
+      it: [inflazione, ipc, costo della vita, prezzi]
+      nl: [inflatie, cpi, kosten van levensonderhoud, prijzen]
+  central_banks:
+    gdelt_themes:
+      - ECON_CENTRALBANK
+      - ECON_INTEREST_RATES
+      - EPU_CATS_MONETARY
+    keywords:
+      en: [central bank, federal reserve, interest rate, rate hike, rate cut, fomc]
+      es: [banco central, tasa de interes, subida de tipos, recorte de tipos]
+      pt: [banco central, taxa de juros, alta de juros, corte de juros]
+      de: [zentralbank, leitzins, zinserhoehung, zinssenkung]
+      fr: [banque centrale, taux directeur, hausse des taux, baisse des taux]
+      ja: [中央銀行, 政策金利, 利上げ, 利下げ]
+      zh: [央行, 利率, 加息, 降息]
+      it: [banca centrale, tasso di interesse, rialzo dei tassi, taglio dei tassi]
+      nl: [centrale bank, rente, renteverhoging, renteverlaging]
+  banking_stress:
+    gdelt_themes:
+      - ECON_BANKRUPTCY
+      - ECON_CREDIT
+      - CRISISLEX_CRISISLEXREC
+    keywords:
+      en: [bank run, banking crisis, default, liquidity crunch, bailout, insolvency]
+      es: [corrida bancaria, crisis bancaria, impago, rescate, insolvencia]
+      pt: [corrida bancaria, crise bancaria, calote, resgate, insolvencia]
+      de: [bankensturm, bankenkrise, zahlungsausfall, rettung, insolvenz]
+      fr: [panique bancaire, crise bancaire, defaut, sauvetage, insolvabilite]
+      ja: [取り付け騒ぎ, 銀行危機, 債務不履行, 救済, 破綻]
+      zh: [银行挤兑, 银行危机, 违约, 救助, 破产]
+      it: [corsa agli sportelli, crisi bancaria, default, salvataggio, insolvenza]
+      nl: [bankrun, bankencrisis, wanbetaling, redding, insolventie]
+  elections:
+    gdelt_themes:
+      - ELECTION
+      - US_ELECTION
+      - GENERAL_GOVERNMENT
+    keywords:
+      en: [election, ballot, vote, campaign, poll, runoff]
+      es: [eleccion, elecciones, voto, campana, encuesta, segunda vuelta]
+      pt: [eleicao, eleicoes, voto, campanha, pesquisa, segundo turno]
+      de: [wahl, wahlen, stimme, wahlkampf, umfrage, stichwahl]
+      fr: [election, elections, vote, campagne, sondage, second tour]
+      ja: [選挙, 投票, 選挙戦, 世論調査, 決選投票]
+      zh: [选举, 投票, 竞选, 民调, 决选]
+      it: [elezione, elezioni, voto, campagna, sondaggio, ballottaggio]
+      nl: [verkiezing, verkiezingen, stem, campagne, peiling, tweede ronde]
+
+countries:
+  US:
+    name: United States
+    region: NA
+    languages: [en]
+    gdelt_fips: US
+    tlds: [us]
+  GB:
+    name: United Kingdom
+    region: EU
+    languages: [en]
+    gdelt_fips: UK
+    tlds: [uk]
+  JP:
+    name: Japan
+    region: APAC
+    languages: [ja]
+    gdelt_fips: JA
+    tlds: [jp]
+  CN:
+    name: China
+    region: APAC
+    languages: [zh]
+    gdelt_fips: CH
+    tlds: [cn]
+  BR:
+    name: Brazil
+    region: LATAM
+    languages: [pt]
+    gdelt_fips: BR
+    tlds: [br]
+  IN:
+    name: India
+    region: APAC
+    languages: [en]
+    gdelt_fips: IN
+    tlds: [in]
+  MX:
+    name: Mexico
+    region: LATAM
+    languages: [es]
+    gdelt_fips: MX
+    tlds: [mx]
+  DE:
+    name: Germany
+    region: EZ
+    languages: [de]
+    gdelt_fips: GM
+    tlds: [de]
+  FR:
+    name: France
+    region: EZ
+    languages: [fr]
+    gdelt_fips: FR
+    tlds: [fr]
+  IT:
+    name: Italy
+    region: EZ
+    languages: [it]
+    gdelt_fips: IT
+    tlds: [it]
+  ES:
+    name: Spain
+    region: EZ
+    languages: [es]
+    gdelt_fips: SP
+    tlds: [es]
+  NL:
+    name: Netherlands
+    region: EZ
+    languages: [nl]
+    gdelt_fips: NL
+    tlds: [nl]
+
+regions:
+  EZ:
+    name: Eurozone
+    members: [DE, FR, IT, ES, NL]
+  NA:
+    name: North America
+    members: [US, MX]
+  LATAM:
+    name: Latin America
+    members: [BR, MX]
+  APAC:
+    name: Asia Pacific
+    members: [JP, CN, IN]
+  EU:
+    name: Europe
+    members: [GB, DE, FR, IT, ES, NL]
+
+fear_lexicon:
+  en: [fear, panic, crisis, crash, collapse, threat, risk, scare, turmoil, shock]
+  es: [miedo, panico, crisis, colapso, amenaza, riesgo, temor, caos]
+  pt: [medo, panico, crise, colapso, ameaca, risco, temor, caos]
+  de: [angst, panik, krise, absturz, zusammenbruch, drohung, risiko]
+  fr: [peur, panique, crise, krach, effondrement, menace, risque]
+  ja: [恐怖, パニック, 危機, 暴落, 崩壊, 脅威, リスク]
+  zh: [恐惧, 恐慌, 危机, 崩盘, 崩溃, 威胁, 风险]
+  it: [paura, panico, crisi, crollo, collasso, minaccia, rischio]
+  nl: [angst, paniek, crisis, crash, ineenstorting, dreiging, risico]
