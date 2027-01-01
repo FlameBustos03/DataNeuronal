@@ -104,6 +104,33 @@ Documentación de costos del **14 de noviembre de 2026** (commit original del wa
 
 No product UI accuracy claims are published from this model.
 
+## Fear intelligence API (first backend slice)
+
+Read-only context endpoints for a daily news-fear index. Labels are **DAILY** / **CONTEXT** with `as_of` and `freshness_s`. These are **not** trading entry signals.
+
+Covered ISO codes: `US`, `GB`, `JP`, `CN`, `BR`, `IN`, `MX`, `DE`, `FR`, `IT`, `ES`, `NL`, plus regions such as `EZ` (Eurozone). Mexico is one country in that catalog.
+
+```bash
+# Offline tests (fixtures, no live network)
+source venv/bin/activate
+pytest backend/tests/test_pit_store.py backend/tests/test_labels.py \
+  backend/tests/test_catalog.py backend/tests/test_http_safe.py \
+  backend/tests/test_gdelt.py backend/tests/test_nlp.py \
+  backend/tests/test_fear_index.py backend/tests/test_fear_api.py
+
+# Optional: ingest the latest GDELT GKG file (HTTPS allowlist, metadata only)
+PYTHONPATH=backend python -m fear.ingest.gdelt
+
+# Then query the labeled JSON
+curl "http://127.0.0.1:5001/api/fear/world"
+curl "http://127.0.0.1:5001/api/fear/country/MX"
+curl "http://127.0.0.1:5001/api/fear/topics?iso=US"
+```
+
+A small live GKG pull stores URL, domain, country, language, tone, themes and a short title — never the article body. Repeat ingest is idempotent. Set `FEAR_NLP_BACKEND=xlmr` only if you install a local XLM-R stack; the default lexicon backend needs no model download.
+
+Live smoke run on 2027-01-01: ingested `https://data.gdeltproject.org/gdeltv2/20270101030000.gkg.csv.zip` (603 metadata rows; a second pass inserted 0). `GET /api/fear/world`, `/api/fear/country/MX` and `/api/fear/topics?iso=US` returned `label=CONTEXT` with `as_of` and `freshness_s`. US had 253 documents and Mexico 18 in that 15-minute file. `fear_index` stayed null and `low_confidence=true` because a z-score needs at least three prior days of the same country. That is expected on a first pull.
+
 ## Important honesty labels
 
 - **Simulación** paper ticket — fills at live prices, P&L in `localStorage` (`qnv_paper_v1`)

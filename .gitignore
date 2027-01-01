@@ -37,7 +37,14 @@ backend/.vscode/
 *.p12
 *.pfx
 *.sqlite
+*.sqlite-wal
+*.sqlite-shm
 *.db
+backend/data/store/*.sqlite
+backend/fear/.cache/
+backend/fear/models/
+.cache/
+huggingface/
 credentials.json
 service-account*
 .vercel

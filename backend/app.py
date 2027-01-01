@@ -26,12 +26,14 @@ from analysis.signals import build_asset_signal, build_signals_bundle, pearson_c
 from analysis.backtest import walk_forward
 from models.prediction_model import PredictionModel
 from api.neural_tree import NeuralTreeAnalyzer
+from fear.api import register_fear
 
 # Initialize Flask app
 app = Flask(__name__)
 app.config['SECRET_KEY'] = os.environ.get('SECRET_KEY', 'dev-secret-key-change-in-production')
 CORS(app)
 socketio = SocketIO(app, cors_allowed_origins="*", async_mode='threading')
+register_fear(app)  # DN-17 fear map: /api/fear/*
 
 # Initialize components
 market_fetcher = MarketDataFetcher()
