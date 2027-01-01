@@ -52,6 +52,6 @@ def attach_label(
     out = dict(payload)
     out["label"] = label
     out["as_of"] = as_of
-    out["freshness_s"] = freshness_seconds(as_of, now=now)
+    out["freshness_s"] = freshness_seconds(captured_at, now=now)
     out["disclaimer"] = DISCLAIMER
     return out

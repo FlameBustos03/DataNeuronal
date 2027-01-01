@@ -17,7 +17,7 @@ def test_attach_label_requires_as_of_and_freshness():
     )
     assert payload["label"] == "DAILY"
     assert payload["as_of"] == "2026-12-31T00:30:00Z"
-    assert payload["freshness_s"] == 100
+    assert payload["freshness_s"] == 1900
     assert payload["disclaimer"]
 
 

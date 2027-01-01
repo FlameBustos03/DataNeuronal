@@ -38,6 +38,17 @@ def test_rejects_http_and_unknown_hosts():
         assert_public_https_url("https://127.0.0.1/latest")
 
 
+def test_blocks_metadata_and_loopback_literals():
+    from fear.ingest.http_safe import _is_blocked_ip
+
+    assert _is_blocked_ip("127.0.0.1")
+    assert _is_blocked_ip("10.1.2.3")
+    assert _is_blocked_ip("192.168.0.9")
+    assert _is_blocked_ip("169.254.169.254")
+    assert _is_blocked_ip("::1")
+    assert not _is_blocked_ip("8.8.8.8")
+
+
 def test_blocks_private_resolved_ips(monkeypatch):
     def fake_getaddrinfo(host, port, *args, **kwargs):
         return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("10.0.0.8", port))]
