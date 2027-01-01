@@ -1,0 +1,19 @@
+[
+  {"language": "en", "text": "Markets panic as war fears spread", "sentiment": "negative", "tone": -4.2},
+  {"language": "en", "text": "Company reports steady quarterly sales", "sentiment": "neutral", "tone": 0.4},
+  {"language": "en", "text": "Bank run fears hit regional lenders", "sentiment": "negative", "tone": -3.5},
+  {"language": "es", "text": "Crece el miedo por la inflacion y la crisis", "sentiment": "negative", "tone": -3.1},
+  {"language": "es", "text": "El banco central mantiene la tasa de interes", "sentiment": "neutral", "tone": -0.2},
+  {"language": "pt", "text": "Panico e crise bancaria assustam investidores", "sentiment": "negative", "tone": -4.0},
+  {"language": "pt", "text": "Governo anuncia calendario de obras publicas", "sentiment": "neutral", "tone": 0.3},
+  {"language": "de", "text": "Angst vor Bankenkrise und Zahlungsausfall", "sentiment": "negative", "tone": -5.0},
+  {"language": "de", "text": "Ministerium veroeffentlicht neuen Verkehrsplan", "sentiment": "neutral", "tone": 0.1},
+  {"language": "fr", "text": "La peur et la crise gagnent les marches", "sentiment": "negative", "tone": -3.8},
+  {"language": "fr", "text": "Le musee ouvre une nouvelle exposition", "sentiment": "neutral", "tone": 0.5},
+  {"language": "ja", "text": "市場に恐怖と危機が広がる", "sentiment": "negative", "tone": -3.3},
+  {"language": "ja", "text": "博物館が新しい展示を公開", "sentiment": "neutral", "tone": 0.2},
+  {"language": "zh", "text": "市场恐慌与金融危机加剧", "sentiment": "negative", "tone": -3.6},
+  {"language": "zh", "text": "博物馆推出新的展览", "sentiment": "neutral", "tone": 0.1},
+  {"language": "it", "text": "Paura e crisi bancaria sui mercati", "sentiment": "negative", "tone": -3.0},
+  {"language": "nl", "text": "Angst en crisis op de markten", "sentiment": "negative", "tone": -2.9}
+]
