@@ -125,8 +125,7 @@ def compute_index_for_date(
             history_neg = []
             history_share = []
             for day in sorted(d for d in by_day if d < date_str):
-                day_as_of = min(as_of, _day_end(day))
-                day_items = eligible_items(by_day[day], day, day_as_of)
+                day_items = eligible_items(by_day[day], day, as_of)
                 metrics = _metrics(day_items, topic, pipeline)
                 if metrics["n_docs"] >= MIN_DOCS and metrics["neg_tone"] is not None:
                     history_neg.append(metrics["neg_tone"])

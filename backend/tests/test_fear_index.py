@@ -67,3 +67,78 @@ def test_topic_slice_counts_mexico_tariffs(tmp_path):
     rows = compute_index_for_date(store, "2026-12-29", as_of="2026-12-31T23:59:59Z")
     mx = next(r for r in rows if r["iso"] == "MX" and r["topic"] == "tariffs")
     assert mx["n_docs"] == 1
+
+
+def _insert_us_item(store, ext_id, published_at, first_seen_at, tone, neg_tone, title):
+    store.insert_raw_item(
+        source_name="gdelt_gkg",
+        external_id=ext_id,
+        url=f"https://example.com/{ext_id}",
+        domain="example.com",
+        source_country="US",
+        language="en",
+        published_at=published_at,
+        first_seen_at=first_seen_at,
+        ingested_at=first_seen_at,
+        tone=tone,
+        negative_tone=neg_tone,
+        themes="ECON_INFLATION",
+        countries="US",
+        title=title,
+    )
+
+
+def test_backfill_computed_as_of_now_builds_history_and_zscore(tmp_path):
+    store = PointInTimeStore(tmp_path / "backfill.sqlite")
+    store.upsert_source("gdelt_gkg", "gkg", "https://data.gdeltproject.org/")
+    captured_today = "2027-01-01T15:00:00Z"
+    _insert_us_item(store, "d1", "2026-12-28T12:00:00Z", captured_today, -1.0, 2.0, "US prices steady")
+    _insert_us_item(store, "d2", "2026-12-29T12:00:00Z", captured_today, -2.0, 3.0, "US inflation concern")
+    _insert_us_item(store, "d3", "2026-12-30T12:00:00Z", captured_today, -3.0, 4.0, "US recession worry")
+    _insert_us_item(store, "d4", "2026-12-31T12:00:00Z", captured_today, -8.0, 9.0, "US market crash panic")
+
+    rows = compute_index_for_date(store, "2026-12-31", as_of="2027-01-01T16:00:00Z")
+    us = next(r for r in rows if r["iso"] == "US" and r["topic"] == "ALL")
+    assert us["n_docs"] == 1
+    assert us["z_neg_tone"] is not None
+    assert us["fear_index"] is not None
+    assert us["low_confidence"] is False
+    assert us["label"] == "DAILY"
+    store.close()
+
+
+def test_strict_historical_as_of_replay_excludes_later_captured_backfill(tmp_path):
+    store = PointInTimeStore(tmp_path / "replay.sqlite")
+    store.upsert_source("gdelt_gkg", "gkg", "https://data.gdeltproject.org/")
+    captured_today = "2027-01-01T15:00:00Z"
+    _insert_us_item(store, "b1", "2026-12-28T12:00:00Z", captured_today, -1.0, 2.0, "US prices steady")
+    _insert_us_item(store, "b2", "2026-12-29T12:00:00Z", captured_today, -2.0, 3.0, "US inflation concern")
+    _insert_us_item(store, "b3", "2026-12-30T12:00:00Z", captured_today, -3.0, 4.0, "US recession worry")
+    _insert_us_item(store, "b4", "2026-12-31T12:00:00Z", captured_today, -8.0, 9.0, "US market crash panic")
+
+    # Strict historical replay as of 2026-12-31 must NOT see items captured on 2027-01-01
+    replay = compute_index_for_date(store, "2026-12-31", as_of="2026-12-31T23:59:59Z")
+    us_replay = next(r for r in replay if r["iso"] == "US" and r["topic"] == "ALL")
+    assert us_replay["n_docs"] == 0
+    assert us_replay["fear_index"] is None
+    assert us_replay["low_confidence"] is True
+    assert us_replay["label"] == "CONTEXT"
+
+    # Now add live-captured items on their own days and verify replay sees only live items
+    _insert_us_item(store, "l1", "2026-12-28T10:00:00Z", "2026-12-28T11:00:00Z", -1.0, 2.0, "US steady")
+    _insert_us_item(store, "l2", "2026-12-29T10:00:00Z", "2026-12-29T11:00:00Z", -1.5, 2.5, "US mild worry")
+    _insert_us_item(store, "l3", "2026-12-30T10:00:00Z", "2026-12-30T11:00:00Z", -2.0, 3.0, "US concern")
+    _insert_us_item(store, "l4", "2026-12-31T10:00:00Z", "2026-12-31T11:00:00Z", -5.0, 6.0, "US panic selloff")
+
+    replay_live = compute_index_for_date(store, "2026-12-31", as_of="2026-12-31T23:59:59Z")
+    us_live = next(r for r in replay_live if r["iso"] == "US" and r["topic"] == "ALL")
+    assert us_live["n_docs"] == 1
+    assert us_live["neg_tone"] == 6.0
+    assert us_live["fear_index"] is not None
+    assert us_live["label"] == "DAILY"
+
+    as_of_now = compute_index_for_date(store, "2026-12-31", as_of="2027-01-01T16:00:00Z")
+    us_now = next(r for r in as_of_now if r["iso"] == "US" and r["topic"] == "ALL")
+    assert us_now["n_docs"] == 2
+    assert us_now["neg_tone"] == 7.5
+    store.close()

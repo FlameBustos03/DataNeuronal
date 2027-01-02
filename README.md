@@ -127,7 +127,11 @@ curl "http://127.0.0.1:5001/api/fear/country/MX"
 curl "http://127.0.0.1:5001/api/fear/topics?iso=US"
 ```
 
-A small live GKG pull stores URL, domain, country, language, tone, themes and a short title — never the article body. Repeat ingest is idempotent. Set `FEAR_NLP_BACKEND=xlmr` only if you install a local XLM-R stack; the default lexicon backend needs no model download.
+A live GKG pull ingests both the English (`lastupdate.txt`) and GDELT Translingual (`lastupdate-translation.txt`) feeds through the allowlisted HTTPS fetcher, tagging language from `TranslationInfo` (`srclc`) and deduplicating by `external_id`. It stores URL, domain, country, language, tone, themes and a short title — never the article body. Repeat ingest is idempotent. Set `FEAR_NLP_BACKEND=xlmr` only if you install a local XLM-R stack; the default lexicon backend needs no model download.
+
+**Point-in-time vs. backfill rule:** publication date (`published_at`) is separated from capture time (`first_seen_at`).
+- **Backfill / as-of-now mode** (default, or with a current `as_of`): for each target date and its prior 30-day baseline, items published on day `D` (`published_at <= min(as_of, D 23:59:59Z)`) and captured by the overall `as_of` (`first_seen_at <= as_of`) count toward day `D`, with history strictly restricted to days `< date` (no look-ahead).
+- **Strict point-in-time replay mode** (explicit historical `as_of`, e.g. `as_of=2026-12-31T23:59:59Z`): any item whose `first_seen_at` is after that historical `as_of` is excluded, even if its `published_at` is on or before that day.
 
 Live smoke run on 2027-01-01: ingested `https://data.gdeltproject.org/gdeltv2/20270101030000.gkg.csv.zip` (603 metadata rows; a second pass inserted 0). `GET /api/fear/world`, `/api/fear/country/MX` and `/api/fear/topics?iso=US` returned `label=CONTEXT` with `as_of` and `freshness_s`. US had 253 documents and Mexico 18 in that 15-minute file. `fear_index` stayed null and `low_confidence=true` because a z-score needs at least three prior days of the same country. That is expected on a first pull.
 
