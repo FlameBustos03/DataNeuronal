@@ -13,7 +13,7 @@ import {
   Video,
 } from 'lucide-react';
 import { useMarketStats } from '../../hooks/useMarketStats';
-import { hasFinnhub } from '../../utils/providers';
+import { useFinnhubAvailable } from '../../utils/providers';
 import { useReferenceQuotes } from '../../hooks/useReferenceQuotes';
 import { useIndicativeQuotes } from '../../hooks/useIndicativeQuotes';
 import {
@@ -279,6 +279,7 @@ const MiniBtn = styled.button`
 `;
 
 export default function MarketBrowser({ onOpenChart, onOpenTree, onOpenQuant, onOpenHeatmap, onOpenFlow, onOpenStream }) {
+  const finnhubAvailable = useFinnhubAvailable();
   const { stats, status, error, retry } = useMarketStats();
   const [query, setQuery] = useState('');
   const [assetClass, setAssetClass] = useState('etf');
@@ -404,7 +405,7 @@ export default function MarketBrowser({ onOpenChart, onOpenTree, onOpenQuant, on
       >
         <Chip $tone="primary">{rows.length} símbolos</Chip>
         <Chip $tone={liveCount ? 'up' : 'muted'}>{liveCount} LIVE</Chip>
-        {hasFinnhub() && <Chip $tone="warn">Finnhub DELAYED</Chip>}
+        {finnhubAvailable && <Chip $tone="warn">Finnhub DELAYED</Chip>}
         {onOpenHeatmap && (
           <GhostBtn type="button" onClick={() => onOpenHeatmap()}>
             <Grid3x3 /> Heatmap

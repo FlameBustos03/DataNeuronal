@@ -6,7 +6,7 @@ import {
   fetchFinnhubCalendar,
   filterCalendar,
 } from '../../utils/calendarFeed';
-import { hasFinnhub } from '../../utils/providers';
+import { useFinnhubAvailable } from '../../utils/providers';
 import { Card, CardHead, CardBody, Chip, Empty, GhostBtn, Note } from '../common/PageShell';
 import { Skeleton, StatusBanner } from '../common/LoadState';
 
@@ -84,6 +84,7 @@ const KIND = [
 ];
 
 export default function CalendarHub({ onPickSymbol, onOpenChart }) {
+  const finnhubAvailable = useFinnhubAvailable();
   const [range, setRange] = useState('week');
   const [kind, setKind] = useState('all');
   const [pack, setPack] = useState({ events: [], source: 'sample', error: null });
@@ -151,7 +152,7 @@ export default function CalendarHub({ onPickSymbol, onOpenChart }) {
         <GhostBtn type="button" onClick={load} title="Refresh calendar">
           <RefreshCw size={12} /> Refresh
         </GhostBtn>
-        <Chip $tone={badgeTone} title={hasFinnhub() ? 'Finnhub economic/earnings' : 'Sin REACT_APP_FINNHUB_KEY'}>
+        <Chip $tone={badgeTone} title={finnhubAvailable ? 'Finnhub economic/earnings' : 'Sin FINNHUB_API_KEY en el backend'}>
           {badge}
         </Chip>
       </Filters>
@@ -212,7 +213,7 @@ export default function CalendarHub({ onPickSymbol, onOpenChart }) {
               <AlertTriangle size={12} />
               Contexto para operar, no consejo financiero.{' '}
               {pack.source === 'sample'
-                ? 'Agenda SAMPLE anclada a esta semana — conecta REACT_APP_FINNHUB_KEY para datos DELAYED reales.'
+                ? 'Agenda SAMPLE anclada a esta semana — conecta FINNHUB_API_KEY en el backend para datos DELAYED reales.'
                 : 'Datos Finnhub DELAYED. No son un print LIVE del desk.'}
             </Note>
           </CardBody>

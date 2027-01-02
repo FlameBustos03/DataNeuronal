@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import styled from 'styled-components';
 import { Activity, RefreshCw, Wifi, ShieldAlert } from 'lucide-react';
 import { getReliabilitySnapshot, clearReliableCache, FeedStatus } from '../../utils/reliableClient';
-import { PROVIDERS, hasFinnhub } from '../../utils/providers';
+import { PROVIDERS, useFinnhubAvailable } from '../../utils/providers';
 import { MODULE_PROVIDERS, badgeTone } from '../../utils/apiHealth';
 import { listConfluence } from '../../utils/confluenceBus';
 import { useConnectionStatus } from '../../hooks/useConnectionStatus';
@@ -38,6 +38,7 @@ const Row = styled.div`
 `;
 
 export default function DataDesk() {
+  const finnhubAvailable = useFinnhubAvailable();
   const feed = useConnectionStatus();
   const [snap, setSnap] = useState(() => getReliabilitySnapshot());
 
@@ -64,8 +65,8 @@ export default function DataDesk() {
         <Chip $tone={feed.status === 'LIVE' || feed.status === 'live' ? 'up' : 'warn'}>
           {feed.status || FeedStatus.CHECKING}
         </Chip>
-        <Chip $tone={hasFinnhub() ? 'warn' : 'muted'}>
-          Finnhub {hasFinnhub() ? 'ON · DELAYED' : 'OFF'}
+        <Chip $tone={finnhubAvailable ? 'warn' : 'muted'}>
+          Finnhub {finnhubAvailable ? 'ON · DELAYED' : 'OFF'}
         </Chip>
         <GhostBtn type="button" onClick={refresh} title="Limpia cache de reliability y reintenta">
           <RefreshCw /> Reconnect cache

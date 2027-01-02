@@ -153,3 +153,34 @@ Local tag before auto-improve work: `git checkout pre-autoimprove` (or reset to 
 ## License / use
 
 Personal / educational desk. No paid APIs, no order routing, no custody.
+
+## Secret scanning
+
+Pre-commit scans staged changes with Gitleaks and rejects tracked environment files. The GitHub Actions workflow is still pending.
+To enable the same checks before each local commit, install [pre-commit](https://pre-commit.com/) and run:
+
+```bash
+pre-commit install
+pre-commit run --all-files
+```
+
+The official Gitleaks hook requires Go. If Gitleaks 8.30.1 is already installed,
+you can change the hook `id` in `.pre-commit-config.yaml` to `gitleaks-system`.
+
+## Backend secrets
+
+The backend reads secrets from the process environment and does not load `.env` automatically.
+Before starting it, generate and export a key:
+
+```bash
+export SECRET_KEY="$(python3 -c 'import secrets; print(secrets.token_hex(32))')"
+```
+
+In production, store a stable random key in the hosting environment's secret settings.
+Startup fails if `SECRET_KEY` is missing, empty, or a known placeholder.
+For local development only, `FLASK_ENV=development` allows a random key per process;
+`./dev.sh` selects development mode when no environment mode is set.
+
+Optional Finnhub access is configured with `FINNHUB_API_KEY` in the backend environment.
+Remove the old `REACT_APP_FINNHUB_KEY` and `VITE_FINNHUB_KEY` variables.
+The frontend calls `/api/finnhub/*`, which exposes only quotes and the economic and earnings calendars.
