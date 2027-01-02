@@ -3,6 +3,7 @@ import styled from 'styled-components';
 import WatchlistPanel, { DEFAULT_WATCHLIST } from './Layout/WatchlistPanel';
 import TradingPanel from './TradingPanel';
 import TraderChart from './Chart/TraderChart';
+import NeuralTreeCard from './NeuralTreeCard';
 import ChartAlertMenu from './Chart/ChartAlertMenu';
 import { useAlertRules } from '../hooks/useAlertRules';
 import { alertPriceLines } from '../utils/alertEngine';
@@ -45,14 +46,14 @@ const Shell = styled.div`
 
   @media (max-width: 768px) {
     grid-template-columns: 1fr;
-    grid-template-rows: auto auto auto auto;
+    grid-template-rows: ${({ $focus }) =>
+      $focus ? 'minmax(0, 1fr)' : 'repeat(4, max-content)'};
     height: ${({ $focus }) => ($focus ? '100%' : 'auto')};
     overflow: ${({ $focus }) => ($focus ? 'hidden' : 'auto')};
   }
 
   @media (max-width: 390px) {
     grid-template-columns: 1fr;
-    grid-template-rows: auto minmax(260px, 48vh) auto auto;
   }
 `;
 
@@ -282,22 +283,29 @@ const ChartBody = styled.div`
   min-height: 0;
   padding: 0;
   position: relative;
+
+  @media (max-width: 768px) {
+    min-height: 280px;
+  }
 `;
 
 const BottomRow = styled.div`
-  grid-column: 2 / 3;
+  grid-column: 2 / -1;
   display: ${({ $focus }) => ($focus ? 'none' : 'grid')};
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(0, 1fr) 300px;
   border-top: 1px solid var(--border);
   min-height: 0;
   background: var(--surface);
 
   @media (max-width: 1200px) {
     grid-column: 1 / -1;
+    grid-template-columns: minmax(0, 2fr) minmax(260px, 1fr);
   }
 
   @media (max-width: 768px) {
     grid-template-columns: 1fr;
+    grid-template-rows: repeat(2, max-content);
+    min-height: max-content;
   }
 `;
 
@@ -308,50 +316,7 @@ const MiniPanel = styled.div`
   border-right: 1px solid var(--border);
 
   &:last-child { border-right: none; }
-`;
-
-const TreeTeaser = styled.button`
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  justify-content: center;
-  gap: 6px;
-  padding: 12px 14px;
-  border: none;
-  background:
-    radial-gradient(ellipse at 25% 40%, color-mix(in srgb, var(--primary) 16%, transparent), transparent 55%),
-    var(--surface);
-  color: var(--text);
-  cursor: pointer;
-  text-align: left;
-
-  &:hover {
-    background:
-      radial-gradient(ellipse at 25% 40%, color-mix(in srgb, var(--primary) 24%, transparent), transparent 55%),
-      var(--surface-light);
-  }
-
-  h3 {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    font-size: 13px;
-    font-weight: 700;
-  }
-
-  p {
-    font-size: 11px;
-    color: var(--text-secondary);
-    max-width: 340px;
-    line-height: 1.4;
-  }
-
-  .cta {
-    font-size: 11px;
-    font-weight: 600;
-    color: var(--primary);
-  }
+  &[data-tree-panel] { container-type: inline-size; }
 `;
 
 const SideCol = styled.div`
@@ -499,7 +464,7 @@ function calcEMA(closes, period) {
 
 const fmt = (n) => (n == null ? '—' : formatDeskPrice(n));
 
-export default function MarketWorkstation({ onOpenTree, onOpenQuant, onOpenFlow, onSymbolFocus, onDeskStatus, initialSymbol, onAddToNotebook, onOpenReplay }) {
+export default function MarketWorkstation({ onOpenTree, onOpenTreeSubtree, onOpenQuant, onOpenFlow, onSymbolFocus, onDeskStatus, initialSymbol, onAddToNotebook, onOpenReplay }) {
   const [watchItems, setWatchItems] = useState(() => ensureFavoriteEtfs());
   const [journalNotes, setJournalNotes] = useState(() => snapshotNotebook().entries.slice(0, 6));
   const initial =
@@ -1020,18 +985,10 @@ export default function MarketWorkstation({ onOpenTree, onOpenQuant, onOpenFlow,
       </SideCol>
 
       <BottomRow $focus={focusChart}>
-        <MiniPanel>
-          <TreeTeaser onClick={() => onOpenTree?.()}>
-            <h3>
-              <Network size={16} color="var(--primary)" />
-              Neural Tree
-            </h3>
-            <p>
-              Subtrees Crypto · Forex · Commodities · Indices · Momentum · Risk. Click a node for
-              COMPRA / VENTA insight.
-            </p>
-            <span className="cta">Open Neural Tree →</span>
-          </TreeTeaser>
+        <MiniPanel data-tree-panel>
+          {!focusChart && (
+            <NeuralTreeCard onOpenTree={onOpenTree} onOpenSubtree={onOpenTreeSubtree} />
+          )}
         </MiniPanel>
         <MiniPanel>
           <PanelHead>

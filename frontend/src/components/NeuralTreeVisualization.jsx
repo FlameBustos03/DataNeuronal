@@ -22,7 +22,7 @@ import {
 import { useNeuralTree } from '../hooks/useNeuralTree';
 import { useLiveCandles, isLiveSymbol } from '../hooks/useLiveMarket';
 import { computeIndicatorPack, evaluateTradeSignal } from '../utils/tradeSignals';
-import { getSubtreeMeta } from '../utils/treeGraph';
+import { getSubtreeMeta, subtreeAggregateInsight } from '../utils/treeGraph';
 import { classifyRegime } from '../utils/marketRegime';
 import { runAdvancedPack } from '../utils/advancedIndicators';
 import { evaluateConfluence } from '../utils/confluence';
@@ -545,60 +545,12 @@ function themeInsight(themeKey, { rsi, changePct } = {}) {
   };
 }
 
-function subtreeAggregateInsight(node, liveStats) {
-  const meta = getSubtreeMeta(node.subtree);
-  if (!meta) {
-    return {
-      action: 'ESPERAR',
-      tone: 'neutral',
-      confidence: 0,
-      insufficient: true,
-      reasons: ['Insufficient data para este subárbol.'],
-      updatedAt: Date.now(),
-    };
-  }
-  const live = meta.assets.filter((a) => a.live && liveStats[a.symbol]);
-  if (!live.length) {
-    return {
-      action: 'ESPERAR',
-      tone: 'neutral',
-      confidence: 20,
-      insufficient: true,
-      reasons: [
-        `Subárbol ${meta.label}: sin feeds live suficientes.`,
-        'Activos demo no generan señales inventadas.',
-        'Abre un hijo con tag LIVE para insight COMPRA/VENTA real.',
-      ],
-      updatedAt: Date.now(),
-    };
-  }
-  const avg = live.reduce((s, a) => s + (liveStats[a.symbol].changePct || 0), 0) / live.length;
-  const up = avg > 0.4;
-  const down = avg < -0.4;
-  return {
-    action: up ? 'COMPRA' : down ? 'VENTA' : 'ESPERAR',
-    tone: up ? 'up' : down ? 'down' : 'neutral',
-    confidence: Math.min(80, Math.round(35 + Math.abs(avg) * 8)),
-    insufficient: false,
-    reasons: [
-      `Sesgo 24h agregado del subárbol ${meta.label}: ${avg >= 0 ? '+' : ''}${avg.toFixed(2)}%.`,
-      `${live.length} activos live alimentan este hub.`,
-      up
-        ? 'Mayoría de hijos en verde → sesgo de COMPRA del cluster.'
-        : down
-        ? 'Mayoría de hijos en rojo → sesgo de VENTA del cluster.'
-        : 'Movimiento agregado débil → ESPERAR confirmación.',
-      'Click en un activo hijo para motivos por indicadores (RSI/MACD/EMA).',
-    ],
-    updatedAt: Date.now(),
-  };
-}
-
 export default function NeuralTreeVisualization({
   onTradeSymbol,
   onQuantSymbol,
   onSymbolFocus,
   focusSymbol,
+  focusSubtree,
   onOpenHeatmap,
   onOpenChats,
   onOpenFlow,
@@ -629,13 +581,22 @@ export default function NeuralTreeVisualization({
 
   // Heatmap → Tree link: pre-select the node when arriving with a focus symbol
   useEffect(() => {
-    if (!focusSymbol || !nodes?.length) return;
+    if (!nodes?.length) return;
+    if (focusSubtree) {
+      const hub = nodes.find((n) => n.id === 'sub:' + focusSubtree);
+      if (hub) {
+        setSelected({ ...hub });
+        setActiveSubtree(focusSubtree);
+      }
+      return;
+    }
+    if (!focusSymbol) return;
     const node = nodes.find((n) => n.symbol === focusSymbol);
     if (node) {
       setSelected({ ...node });
       if (node.subtree && node.subtree !== 'root') setActiveSubtree(node.subtree);
     }
-  }, [focusSymbol, nodes]);
+  }, [focusSymbol, focusSubtree, nodes]);
 
   const insightSymbol =
     selected?.type === 'asset' && selected?.live ? selected.symbol : null;

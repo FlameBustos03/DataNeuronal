@@ -181,6 +181,7 @@ function AppContent() {
   );
   const [justEntered, setJustEntered] = useState(false);
   const [treeFocusSymbol, setTreeFocusSymbol] = useState(null);
+  const [treeFocusSubtree, setTreeFocusSubtree] = useState(null);
   const [analysisTab, setAnalysisTab] = useState('forecast');
   const [intelTab, setIntelTab] = useState('news');
   const [paletteOpen, setPaletteOpen] = useState(false);
@@ -341,7 +342,17 @@ function AppContent() {
     setActiveSection('quant');
   };
 
+  useEffect(() => {
+    if (activeSection !== 'bubbles') setTreeFocusSubtree(null);
+  }, [activeSection]);
+
+  const handleOpenTreeSubtree = (id) => {
+    setTreeFocusSubtree(id);
+    handleNavigate('bubbles');
+  };
+
   const handleOpenInTree = (sym) => {
+    setTreeFocusSubtree(null);
     if (sym) {
       setTreeFocusSymbol(sym);
       linkSymbol(sym, 'tree');
@@ -414,6 +425,7 @@ function AppContent() {
     if (sym) {
       setFocusedSymbol(sym);
       setTreeFocusSymbol(sym);
+      setTreeFocusSubtree(null);
       linkSymbol(sym, 'screener');
     }
     setActiveSection('main');
@@ -486,6 +498,7 @@ function AppContent() {
           'Market',
           <MarketWorkstation
             onOpenTree={() => handleNavigate('bubbles')}
+            onOpenTreeSubtree={handleOpenTreeSubtree}
             onOpenQuant={() => handleOpenInQuant(focusedSymbol)}
             onOpenFlow={() => handleOpenInFlow(focusedSymbol)}
             onSymbolFocus={setFocusedSymbol}
@@ -517,6 +530,7 @@ function AppContent() {
               onQuantSymbol={handleOpenInQuant}
               onSymbolFocus={setFocusedSymbol}
               focusSymbol={treeFocusSymbol}
+              focusSubtree={treeFocusSubtree}
               onOpenHeatmap={() => handleNavigate('heatmaps')}
               onOpenChats={() => handleNavigate('chats')}
               onOpenFlow={handleOpenInFlow}
@@ -685,6 +699,7 @@ function AppContent() {
           'Market',
           <MarketWorkstation
             onOpenTree={() => handleNavigate('bubbles')}
+            onOpenTreeSubtree={handleOpenTreeSubtree}
             onOpenQuant={() => handleOpenInQuant(focusedSymbol)}
             onOpenFlow={() => handleOpenInFlow(focusedSymbol)}
             onSymbolFocus={setFocusedSymbol}

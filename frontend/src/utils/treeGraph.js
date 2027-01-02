@@ -253,3 +253,52 @@ export function buildSubtreeGraph(liveStats = {}) {
 export function getSubtreeMeta(subtreeId) {
   return SUBTREES.find((s) => s.id === subtreeId) || null;
 }
+
+export function subtreeAggregateInsight(node, liveStats) {
+  const meta = getSubtreeMeta(node.subtree);
+  if (!meta) {
+    return {
+      action: 'ESPERAR',
+      tone: 'neutral',
+      confidence: 0,
+      insufficient: true,
+      reasons: ['Insufficient data para este subárbol.'],
+      updatedAt: Date.now(),
+    };
+  }
+  const live = meta.assets.filter((a) => a.live && liveStats[a.symbol]);
+  if (!live.length) {
+    return {
+      action: 'ESPERAR',
+      tone: 'neutral',
+      confidence: 20,
+      insufficient: true,
+      reasons: [
+        `Subárbol ${meta.label}: sin feeds live suficientes.`,
+        'Activos demo no generan señales inventadas.',
+        'Abre un hijo con tag LIVE para insight COMPRA/VENTA real.',
+      ],
+      updatedAt: Date.now(),
+    };
+  }
+  const avg = live.reduce((s, a) => s + (liveStats[a.symbol].changePct || 0), 0) / live.length;
+  const up = avg > 0.4;
+  const down = avg < -0.4;
+  return {
+    action: up ? 'COMPRA' : down ? 'VENTA' : 'ESPERAR',
+    tone: up ? 'up' : down ? 'down' : 'neutral',
+    confidence: Math.min(80, Math.round(35 + Math.abs(avg) * 8)),
+    insufficient: false,
+    reasons: [
+      `Sesgo 24h agregado del subárbol ${meta.label}: ${avg >= 0 ? '+' : ''}${avg.toFixed(2)}%.`,
+      `${live.length} activos live alimentan este hub.`,
+      up
+        ? 'Mayoría de hijos en verde → sesgo de COMPRA del cluster.'
+        : down
+        ? 'Mayoría de hijos en rojo → sesgo de VENTA del cluster.'
+        : 'Movimiento agregado débil → ESPERAR confirmación.',
+      'Click en un activo hijo para motivos por indicadores (RSI/MACD/EMA).',
+    ],
+    updatedAt: Date.now(),
+  };
+}
