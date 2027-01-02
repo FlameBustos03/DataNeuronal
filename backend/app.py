@@ -48,9 +48,12 @@ ALLOWED_ORIGINS = _parse_cors_origins(os.environ.get('CORS_ALLOWED_ORIGINS'))
 # Initialize Flask app
 app = Flask(__name__)
 app.config['SECRET_KEY'] = os.environ.get('SECRET_KEY', 'dev-secret-key-change-in-production')
+# /api/fear/* is excluded: the fear blueprint sets its own CORS headers from
+# FEAR_CORS_ORIGINS (backend/fear/security.py). Letting Flask-CORS also run there
+# would grant origins listed only in CORS_ALLOWED_ORIGINS (union of both lists).
 CORS(
     app,
-    resources={r'/api/*': {'origins': ALLOWED_ORIGINS}},
+    resources={r'/api/(?!fear(?:/|$))': {'origins': ALLOWED_ORIGINS}},
     supports_credentials=False,
 )
 socketio = SocketIO(app, cors_allowed_origins=ALLOWED_ORIGINS, async_mode='threading')
