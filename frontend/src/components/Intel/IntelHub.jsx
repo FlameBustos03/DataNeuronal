@@ -26,6 +26,7 @@ import DerivativesPanel from './DerivativesPanel';
 import EquitiesPanel from './EquitiesPanel';
 import PositioningPanel from './PositioningPanel';
 import EquityOptionsPanel from './EquityOptionsPanel';
+import WorldFearPanel, { WorldFearIcon } from './WorldFear';
 import { fetchFinnhubCalendar } from '../../utils/calendarFeed';
 import {
   SentimentRadar,
@@ -59,6 +60,7 @@ const TABS = [
   { id: 'eqopt', label: 'Opciones', icon: CandlestickChart, blurb: 'Cadenas delayed para análisis y paper' },
   { id: 'catalysts', label: 'Calendar + Earnings', icon: CalendarClock, blurb: 'CPI, FOMC, NFP, earnings' },
   { id: 'sentiment', label: 'Sentiment Radar', icon: Gauge, blurb: 'Proxy propio de miedo/codicia' },
+  { id: 'world-fear', label: 'World Fear', icon: WorldFearIcon, blurb: 'Índice diario de miedo por país y tema (DAILY / CONTEXT)' },
   { id: 'flow', label: 'Flow Brief', icon: Flame, blurb: 'Líderes, rezagados y volumen' },
   { id: 'narratives', label: 'Narrative Tracker', icon: Layers, blurb: 'Qué tema paga hoy' },
   { id: 'digest', label: 'Signal Digest', icon: Sparkles, blurb: 'Señales del desk del día' },
@@ -189,6 +191,7 @@ export default function IntelHub({
           {tab === 'eqopt' && <EquityOptionsPanel />}
           {tab === 'catalysts' && <CalendarHub onPickSymbol={pick} onOpenChart={onOpenChart} />}
           {tab === 'sentiment' && <SentimentRadar stats={stats} regime={regime} />}
+          {tab === 'world-fear' && <WorldFearPanel />}
           {tab === 'flow' && <FlowBrief stats={stats} onPickSymbol={pick} />}
           {tab === 'narratives' && <NarrativeTracker stats={stats} onPickSymbol={pick} />}
           {tab === 'digest' && (

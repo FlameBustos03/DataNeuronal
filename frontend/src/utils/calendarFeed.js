@@ -3,7 +3,7 @@
  * honest SAMPLE week anchored to today. Never labeled LIVE.
  */
 
-import { finnhubKey } from './providers';
+import { finnhubUrl, loadFinnhubStatus } from './providers';
 import { getAsset } from './universe';
 import { formatLocalTime } from './localTime';
 
@@ -107,8 +107,8 @@ function parseFinnhubTime(row) {
 }
 
 export async function fetchFinnhubCalendar(now = new Date()) {
-  const key = finnhubKey();
-  if (!key) return { events: buildSampleCalendar(now), source: 'sample', error: null };
+  const enabled = await loadFinnhubStatus();
+  if (!enabled) return { events: buildSampleCalendar(now), source: 'sample', error: null };
 
   const from = new Date(now);
   from.setHours(0, 0, 0, 0);
@@ -119,7 +119,7 @@ export async function fetchFinnhubCalendar(now = new Date()) {
 
   try {
     const eco = await fetch(
-      `https://finnhub.io/api/v1/calendar/economic?from=${iso(from)}&to=${iso(to)}&token=${encodeURIComponent(key)}`
+      finnhubUrl('calendar/economic', { from: iso(from), to: iso(to) })
     );
     if (eco.ok) {
       const json = await eco.json();
@@ -144,7 +144,7 @@ export async function fetchFinnhubCalendar(now = new Date()) {
     }
 
     const earn = await fetch(
-      `https://finnhub.io/api/v1/calendar/earnings?from=${iso(from)}&to=${iso(to)}&token=${encodeURIComponent(key)}`
+      finnhubUrl('calendar/earnings', { from: iso(from), to: iso(to) })
     );
     if (earn.ok) {
       const json = await earn.json();

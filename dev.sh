@@ -43,6 +43,9 @@ trap cleanup EXIT INT TERM
 log "Backend → http://127.0.0.1:5001  (log $BACKEND_LOG)"
 (
   cd "$ROOT"
+  if [ -z "${FLASK_ENV:-}" ] && [ -z "${APP_ENV:-}" ]; then
+    export FLASK_ENV=development
+  fi
   VECLIB_MAXIMUM_THREADS=1 "$ROOT/venv/bin/python" backend/app.py
 ) >"$BACKEND_LOG" 2>&1 &
 BACKEND_PID=$!
