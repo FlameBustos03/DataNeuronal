@@ -10,9 +10,10 @@ import time
 from datetime import datetime
 
 from data.openbb_client import num, reachable, rows, section_error
+from data.panel_guard import PanelCache, protect_panel
 
 CACHE_TTL_SECONDS = 15 * 60
-_cache = {}
+_cache = PanelCache(CACHE_TTL_SECONDS)
 
 DEFAULT_SYMBOLS = ('SPY', 'QQQ', 'IWM', 'AAPL', 'MSFT', 'NVDA')
 
@@ -105,6 +106,7 @@ def _quote(symbol):
     return None
 
 
+@protect_panel(CACHE_TTL_SECONDS, with_symbol=True)
 def build_equities_panel(symbol='SPY', force=False):
     symbol = str(symbol or 'SPY').upper().strip() or 'SPY'
     now = time.time()

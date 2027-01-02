@@ -13,6 +13,9 @@ if [[ ! -x "$ROOT/venv/bin/python" ]]; then
   exit 1
 fi
 
+# Flask listens on loopback unless FLASK_HOST=0.0.0.0 is set explicitly.
+export FLASK_HOST="${FLASK_HOST:-127.0.0.1}"
+
 # Free ports if leftovers from a prior crash (never kill unrelated hosts)
 for port in 5001 3000; do
   if lsof -nP -iTCP:"$port" -sTCP:LISTEN >/dev/null 2>&1; then

@@ -5,6 +5,14 @@
 
 set -e
 
+# Flask listens on loopback unless FLASK_HOST=0.0.0.0 is set explicitly.
+export FLASK_HOST="${FLASK_HOST:-127.0.0.1}"
+case "$FLASK_HOST" in
+  127.0.0.1|localhost|0.0.0.0) ;;
+  *) echo "FLASK_HOST debe ser 127.0.0.1 o 0.0.0.0." >&2; exit 1 ;;
+esac
+
+
 echo "🧠 Neural Tree Market Prediction System"
 echo "========================================"
 echo ""
@@ -38,7 +46,7 @@ source venv/bin/activate
 
 # Start backend in a new terminal
 echo -e "${BLUE}🚀 Starting Backend (Flask)...${NC}"
-osascript -e "tell app \"Terminal\" to do script \"cd '$(pwd)' && source venv/bin/activate && python3 backend/app.py\"" 2>/dev/null || {
+osascript -e "tell app \"Terminal\" to do script \"cd '$(pwd)' && source venv/bin/activate && FLASK_HOST=$FLASK_HOST python3 backend/app.py\"" 2>/dev/null || {
     echo -e "${YELLOW}Could not open new terminal. Running backend in background...${NC}"
     python3 backend/app.py &
     BACKEND_PID=$!

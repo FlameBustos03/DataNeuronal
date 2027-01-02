@@ -10,8 +10,10 @@ import time
 from datetime import datetime, timedelta
 
 import requests
+from data.panel_guard import protect_panel
 
 OPENBB_BASE = os.environ.get('OPENBB_API_URL', 'http://127.0.0.1:6900').rstrip('/')
+
 CACHE_TTL_SECONDS = 15 * 60
 REQUEST_TIMEOUT = 20
 
@@ -341,6 +343,7 @@ def _section_error(exc):
     return 'No se pudo leer esta serie.'
 
 
+@protect_panel(CACHE_TTL_SECONDS)
 def build_macro_panel(force=False):
     now = time.time()
     if (

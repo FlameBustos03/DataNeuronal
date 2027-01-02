@@ -9,6 +9,7 @@ import time
 from datetime import datetime, timedelta
 
 from data.openbb_client import num, reachable, rows, section_error
+from data.panel_guard import protect_panel
 
 CACHE_TTL_SECONDS = 30 * 60
 _cache = {'ts': 0.0, 'payload': None}
@@ -130,6 +131,7 @@ def _eia_panel():
     }
 
 
+@protect_panel(CACHE_TTL_SECONDS)
 def build_cot_panel(force=False):
     now = time.time()
     if not force and _cache['payload'] and now - _cache['ts'] < CACHE_TTL_SECONDS:

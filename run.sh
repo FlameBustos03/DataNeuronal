@@ -18,6 +18,9 @@ echo -e "${BLUE}╔════════════════════�
 echo -e "${BLUE}║  Neural Tree - Full Stack (No NPM)            ║${NC}"
 echo -e "${BLUE}╚════════════════════════════════════════════════╝${NC}\n"
 
+# Flask listens on loopback unless FLASK_HOST=0.0.0.0 is set explicitly.
+export FLASK_HOST="${FLASK_HOST:-127.0.0.1}"
+
 # Kill existing processes
 echo -e "${YELLOW}🧹 Cleaning up existing processes...${NC}"
 lsof -ti:5001 | xargs kill -9 2>/dev/null || true

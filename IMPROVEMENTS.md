@@ -187,7 +187,7 @@ python backend/app.py  # http://localhost:5001
 ## 📝 Notas de Desarrollo
 
 - Se usa **npm** (un solo lockfile: package-lock.json)
-- Backend escucha en **0.0.0.0:5001**
+- Backend escucha en **127.0.0.1:5001** por defecto (FLASK_HOST=0.0.0.0 para exponerlo)
 - Frontend en **localhost:3000**
 - WebSocket automático en reconexión
 - Datos simulados en tiempo real (reemplazar con API real)

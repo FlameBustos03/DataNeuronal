@@ -10,6 +10,7 @@ import os
 
 import requests
 
+from data.panel_guard import sanitize_command
 from data.openbb_cot import build_cot_panel
 from data.openbb_derivatives import build_derivatives_panel
 from data.openbb_equities import build_equities_panel
@@ -42,7 +43,7 @@ def _blocked(text):
 
 
 def answer_command(raw, fetcher=None):
-    text = str(raw or '').strip()
+    text = sanitize_command('' if raw is None else raw)
     if not text:
         return {'ok': True, 'command': 'HELP', 'text': HELP, 'orders': False}
     if _blocked(text):

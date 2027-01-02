@@ -3,6 +3,16 @@ import { Note } from '../common/PageShell';
 
 const API = process.env.REACT_APP_API_URL || 'http://localhost:5001/api';
 
+export function safeNewsUrl(value) {
+  if (typeof value !== 'string' || !value.trim()) return null;
+  try {
+    const url = new URL(value.trim());
+    return url.protocol === 'http:' || url.protocol === 'https:' ? url.href : null;
+  } catch {
+    return null;
+  }
+}
+
 export default function OpenbbNewsStrip() {
   const [panel, setPanel] = useState(null);
 
@@ -37,13 +47,16 @@ export default function OpenbbNewsStrip() {
         )}
       </div>
       <Note style={{ marginTop: 6 }}>{panel.note}</Note>
-      {headlines.slice(0, 4).map((item) => (
-        <div key={`${item.outlet}-${item.title}`} style={{ fontSize: 12, marginTop: 4 }}>
-          <span style={{ color: 'var(--text-muted)' }}>{item.outlet}</span>
-          {' · '}
-          {item.url ? <a href={item.url} target="_blank" rel="noreferrer">{item.title}</a> : item.title}
-        </div>
-      ))}
+      {headlines.slice(0, 4).map((item) => {
+        const href = safeNewsUrl(item.url);
+        return (
+          <div key={`${item.outlet}-${item.title}`} style={{ fontSize: 12, marginTop: 4 }}>
+            <span style={{ color: 'var(--text-muted)' }}>{item.outlet}</span>
+            {' · '}
+            {href ? <a href={href} target="_blank" rel="noopener noreferrer">{item.title}</a> : <span>{item.title}</span>}
+          </div>
+        );
+      })}
     </div>
   );
 }

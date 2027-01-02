@@ -9,8 +9,10 @@ import time
 from datetime import datetime
 
 import requests
+from data.panel_guard import protect_panel
 
 OPENBB_BASE = os.environ.get('OPENBB_API_URL', 'http://127.0.0.1:6900').rstrip('/')
+
 CACHE_TTL_SECONDS = 5 * 60
 REQUEST_TIMEOUT = 40
 
@@ -285,6 +287,7 @@ def _asset_panel(currency, perpetual):
     return asset
 
 
+@protect_panel(CACHE_TTL_SECONDS)
 def build_derivatives_panel(force=False):
     now = time.time()
     if (

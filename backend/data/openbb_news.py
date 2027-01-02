@@ -6,13 +6,30 @@ not a trade signal. Intel still keeps its own crypto RSS wire.
 
 import time
 from datetime import datetime
+from urllib.parse import urlparse
 
 from data.openbb_client import num, reachable, rows, section_error
+from data.panel_guard import protect_panel
 
 CACHE_TTL_SECONDS = 10 * 60
 _cache = {'ts': 0.0, 'payload': None}
 
 OUTLETS = ('bbc', 'fortune', 'wired', 'yahoo_finance')
+
+
+def safe_news_url(url):
+    if not isinstance(url, str):
+        return None
+    url = url.strip()
+    if not url or any(ord(ch) < 32 or ord(ch) == 127 for ch in url) or '\\' in url:
+        return None
+    try:
+        parsed = urlparse(url)
+        if parsed.scheme.lower() in ('http', 'https') and parsed.hostname:
+            return url
+    except ValueError:
+        pass
+    return None
 
 
 def normalize_headline(row, outlet):
@@ -25,7 +42,7 @@ def normalize_headline(row, outlet):
         'title': title,
         'date': row.get('date'),
         'author': row.get('author'),
-        'url': row.get('url'),
+        'url': safe_news_url(row.get('url')),
         'excerpt': (row.get('excerpt') or '')[:280] or None,
         'outlet': outlet,
     }
@@ -46,6 +63,7 @@ def normalize_sentiment(rows_in, limit=30):
     return {'latest': latest, 'series': series[-limit:]}
 
 
+@protect_panel(CACHE_TTL_SECONDS)
 def build_news_panel(force=False):
     now = time.time()
     if not force and _cache['payload'] and now - _cache['ts'] < CACHE_TTL_SECONDS:

@@ -165,7 +165,12 @@ def run_server():
 ╚════════════════════════════════════════════════════════════╝
     """)
     
-    with socketserver.TCPServer(("", PORT), ProxyHandler) as httpd:
+    host = os.environ.get("HOST", "").strip() or os.environ.get("FLASK_HOST", "").strip() or "127.0.0.1"
+    if host == "localhost":
+        host = "127.0.0.1"
+    if host not in ("127.0.0.1", "0.0.0.0"):
+        raise SystemExit("HOST debe ser 127.0.0.1 o 0.0.0.0.")
+    with socketserver.TCPServer((host, PORT), ProxyHandler) as httpd:
         try:
             httpd.serve_forever()
         except KeyboardInterrupt:

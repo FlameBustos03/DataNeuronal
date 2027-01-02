@@ -5,15 +5,17 @@ and a GARCH(1,1) variance path describe the recent sample. They are
 not a forecast and not a COMPRA/VENTA verdict.
 """
 
+import logging
 import time
 from datetime import datetime, timedelta
 
 import numpy as np
 
 from data.openbb_client import num, reachable, rows, section_error
+from data.panel_guard import PanelCache, protect_panel
 
 CACHE_TTL_SECONDS = 15 * 60
-_cache = {}
+_cache = PanelCache(CACHE_TTL_SECONDS)
 
 # ECB publishes units of each currency per euro. EUR itself is the base.
 FX_SYMBOLS = ('USD', 'GBP', 'JPY', 'CHF', 'CAD')
@@ -148,6 +150,7 @@ def _closes_from_frame(frame):
     return [float(value) for value in frame['Close'].tolist() if value == value]
 
 
+@protect_panel(CACHE_TTL_SECONDS, with_symbol=True)
 def build_quant_panel(symbol='SPY', fetcher=None, force=False):
     symbol = str(symbol or 'SPY').upper().strip() or 'SPY'
     now = time.time()
@@ -198,7 +201,8 @@ def build_quant_panel(symbol='SPY', fetcher=None, force=False):
             metrics['last_close'] = closes[-1] if closes else None
             metrics['bars'] = len(closes)
         except Exception as exc:  # noqa: BLE001
-            errors['metrics'] = str(exc)
+            logging.getLogger(__name__).exception('Error calculando métricas de contexto')
+            errors['metrics'] = section_error(exc)
 
     try:
         start = (datetime.utcnow() - timedelta(days=21)).strftime('%Y-%m-%d')

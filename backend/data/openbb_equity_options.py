@@ -9,9 +9,10 @@ import time
 from datetime import datetime
 
 from data.openbb_client import num, reachable, rows, section_error
+from data.panel_guard import PanelCache, protect_panel
 
 CACHE_TTL_SECONDS = 10 * 60
-_cache = {}
+_cache = PanelCache(CACHE_TTL_SECONDS)
 
 
 def summarize_equity_chain(rows_in, wings=6):
@@ -86,6 +87,7 @@ def summarize_equity_chain(rows_in, wings=6):
     }
 
 
+@protect_panel(CACHE_TTL_SECONDS, with_symbol=True)
 def build_equity_options_panel(symbol='SPY', force=False):
     symbol = str(symbol or 'SPY').upper().strip() or 'SPY'
     now = time.time()

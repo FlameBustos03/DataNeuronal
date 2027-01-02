@@ -200,6 +200,10 @@ def yahoo_download(tickers, **kwargs):
         return yf.download(tickers, **kwargs)
 
 
+MARKET_CACHE_MAX_ENTRIES = 512
+_MARKET_CACHE_LOCK = threading.RLock()
+
+
 class MarketDataFetcher:
     """Fetch and process market data from free public sources."""
 
@@ -216,7 +220,14 @@ class MarketDataFetcher:
         self._binance_host_idx = 0
         self.last_errors: Dict[str, str] = {}
 
+    def _touch_cache(self, key: str):
+        # Plain dicts keep insertion order; reinserting gives LRU order.
+        with _MARKET_CACHE_LOCK:
+            if key in self.cache:
+                self.cache[key] = self.cache.pop(key)
+
     def _cache_get(self, key: str, ttl: float):
+        self._touch_cache(key)
         item = self.cache.get(key)
         if not item:
             return None
@@ -226,9 +237,16 @@ class MarketDataFetcher:
         return None
 
     def _cache_set(self, key: str, data: Any):
-        self.cache[key] = (data, time.time())
+        with _MARKET_CACHE_LOCK:
+            self.cache.pop(key, None)
+            self.cache[key] = (data, time.time())
+            while len(self.cache) > MARKET_CACHE_MAX_ENTRIES:
+                self.cache.pop(next(iter(self.cache)))
+            for old in list(self.last_errors)[:-MARKET_CACHE_MAX_ENTRIES]:
+                del self.last_errors[old]
 
     def _cache_get_stale(self, key: str):
+        self._touch_cache(key)
         item = self.cache.get(key)
         return item[0] if item else None
 

@@ -40,6 +40,14 @@ npm start
 
 Open **http://localhost:3000**
 
+### Bind address / Dirección de escucha
+
+El backend Flask escucha por defecto solo en **127.0.0.1:5001**. dev.sh, run.sh y start.sh heredan esta configuración. Para exponerlo a otras máquinas de la red, inicia con FLASK_HOST=0.0.0.0 python3 backend/app.py. Hazlo solo en una red de confianza: el servidor de desarrollo no requiere autenticación. Cualquier otro valor detiene el arranque. server.py (frontend sin npm) también usa 127.0.0.1 por defecto y acepta HOST=0.0.0.0 o el mismo FLASK_HOST. OpenBB y su MCP escuchan siempre en 127.0.0.1.
+
+By default the Flask backend binds only to 127.0.0.1. Set FLASK_HOST=0.0.0.0 explicitly to listen on all interfaces.
+
+Los paneles aceptan símbolos de hasta 15 caracteres (A-Z, 0-9, punto, ^, =, guion); un símbolo inválido devuelve 400. Cada panel por símbolo guarda como máximo 64 entradas LRU hasta que vence su TTL. refresh=1 admite 20 solicitudes por minuto por IP; dentro de 30 segundos para el mismo panel y símbolo se devuelve la respuesta anterior.
+
 ### One command (optional)
 
 ```bash

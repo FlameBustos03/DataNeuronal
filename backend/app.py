@@ -30,6 +30,8 @@ from data.openbb_news import build_news_panel
 from data.openbb_equity_options import build_equity_options_panel
 from data.quant_context import build_quant_panel
 from data.desk_assistant import answer_command
+from data.openbb_client import section_error
+from data.panel_guard import InvalidPanelInput, RefreshLimiter, RefreshThrottled, normalize_symbol, resolve_bind_host, sanitize_command
 from analysis.signals import build_asset_signal, build_signals_bundle, pearson_correlation
 from analysis.backtest import walk_forward
 from models.prediction_model import PredictionModel
@@ -231,20 +233,73 @@ NEWS_FEEDS = [
 ]
 
 
+def _safe_panel_error(exc):
+    app.logger.error('Error en %s', request.path, exc_info=(type(exc), exc, exc.__traceback__))
+    return section_error(exc)
+
+
+refresh_limiter = RefreshLimiter(limit=20, window=60)
+assistant_limiter = RefreshLimiter(limit=60, window=60)
+
+_CONTEXT_PATHS = {
+    '/api/macro/panel', '/api/derivatives/panel', '/api/equities/panel',
+    '/api/cot/panel', '/api/quant/context', '/api/news/openbb',
+    '/api/equity-options/panel', '/api/assistant/command', '/api/market/candles',
+}
+
+
+@app.errorhandler(InvalidPanelInput)
+def _invalid_panel_input(exc):
+    return jsonify({'ok': False, 'orders': False, 'error': str(exc), 'text': str(exc)}), 400
+
+
+@app.errorhandler(RefreshThrottled)
+def _refresh_throttled(exc):
+    response = jsonify({'ok': False, 'orders': False, 'error': str(exc), 'text': str(exc)})
+    response.headers['Retry-After'] = str(exc.retry_after)
+    return response, 429
+
+
+@app.before_request
+def _validate_context_request():
+    if request.method != 'GET' or request.path not in _CONTEXT_PATHS:
+        return None
+    for name in ('symbol', 'refresh', 'q'):
+        if len(request.args.getlist(name)) > 1:
+            raise InvalidPanelInput(f'Parámetro repetido: {name}.')
+    if 'symbol' in request.args:
+        default = None if request.path == '/api/market/candles' else 'SPY'
+        normalize_symbol(request.args['symbol'], default=default)
+    refresh = str(request.args.get('refresh') or '').lower()
+    if refresh not in ('', '0', '1', 'true', 'false', 'yes', 'no'):
+        raise InvalidPanelInput('Parámetro refresh inválido.')
+    # Use the socket peer; X-Forwarded-For is not trusted.
+    client = request.remote_addr or 'unknown'
+    if request.path == '/api/assistant/command':
+        sanitize_command(request.args.get('q') or '')
+        assistant_limiter.check(client)
+    elif refresh in ('1', 'true', 'yes'):
+        refresh_limiter.check(client)
+    return None
+
+
 @app.route('/api/macro/panel', methods=['GET'])
 def macro_panel():
     """Yield curve, CPI and Fed calendar from local OpenBB. Cached. Never LIVE."""
     force = str(request.args.get('refresh') or '').lower() in ('1', 'true', 'yes')
     try:
         return jsonify(build_macro_panel(force=force)), 200
+    except RefreshThrottled as exc:
+        return _refresh_throttled(exc)
     except Exception as exc:  # noqa: BLE001
+        detail = _safe_panel_error(exc)
         return jsonify({
             'status': 'empty',
             'badge': 'CONTEXT',
             'feed': 'DELAYED',
             'source': 'openbb',
             'error': 'No se pudo armar el panel macro.',
-            'detail': str(exc),
+            'detail': detail,
             'yield_curve': {'points': []},
             'cpi': {'series': []},
             'calendar': [],
@@ -258,7 +313,10 @@ def derivatives_panel():
     force = str(request.args.get('refresh') or '').lower() in ('1', 'true', 'yes')
     try:
         return jsonify(build_derivatives_panel(force=force)), 200
+    except RefreshThrottled as exc:
+        return _refresh_throttled(exc)
     except Exception as exc:  # noqa: BLE001
+        detail = _safe_panel_error(exc)
         return jsonify({
             'status': 'empty',
             'badge': 'CONTEXT',
@@ -266,7 +324,7 @@ def derivatives_panel():
             'source': 'openbb',
             'provider': 'deribit',
             'error': 'No se pudo armar el panel de derivados.',
-            'detail': str(exc),
+            'detail': detail,
             'assets': [],
             'errors': {'panel': 'No se pudo armar el panel de derivados.'},
         }), 200
@@ -279,17 +337,20 @@ def _force_refresh():
 @app.route('/api/equities/panel', methods=['GET'])
 def equities_panel():
     """Delayed Nasdaq quotes, ETF holdings and SEC financials. Never LIVE."""
-    symbol = request.args.get('symbol') or 'SPY'
+    symbol = normalize_symbol(request.args.get('symbol', 'SPY'))
     try:
         return jsonify(build_equities_panel(symbol=symbol, force=_force_refresh())), 200
+    except RefreshThrottled as exc:
+        return _refresh_throttled(exc)
     except Exception as exc:  # noqa: BLE001
+        detail = _safe_panel_error(exc)
         return jsonify({
             'status': 'empty',
             'badge': 'DELAYED',
             'feed': 'DELAYED',
             'source': 'openbb',
             'error': 'No se pudo armar el panel de equities.',
-            'detail': str(exc),
+            'detail': detail,
             'quotes': [],
             'holdings': [],
             'financials': [],
@@ -301,14 +362,17 @@ def cot_panel():
     """Weekly CFTC positioning and EIA oil context. EIA needs a key."""
     try:
         return jsonify(build_cot_panel(force=_force_refresh())), 200
+    except RefreshThrottled as exc:
+        return _refresh_throttled(exc)
     except Exception as exc:  # noqa: BLE001
+        detail = _safe_panel_error(exc)
         return jsonify({
             'status': 'empty',
             'badge': 'CONTEXT',
             'feed': 'DELAYED',
             'source': 'openbb',
             'error': 'No se pudo armar el panel COT.',
-            'detail': str(exc),
+            'detail': detail,
             'markets': [],
             'eia': {'status': 'empty'},
         }), 200
@@ -317,15 +381,18 @@ def cot_panel():
 @app.route('/api/quant/context', methods=['GET'])
 def quant_context():
     """Descriptive Sortino, beta, factors, cointegration, GARCH and ECB FX."""
-    symbol = request.args.get('symbol') or 'SPY'
+    symbol = normalize_symbol(request.args.get('symbol', 'SPY'))
     try:
         return jsonify(build_quant_panel(symbol=symbol, fetcher=market_fetcher, force=_force_refresh())), 200
+    except RefreshThrottled as exc:
+        return _refresh_throttled(exc)
     except Exception as exc:  # noqa: BLE001
+        detail = _safe_panel_error(exc)
         return jsonify({
             'status': 'empty',
             'badge': 'CONTEXT',
             'error': 'No se pudieron calcular las métricas.',
-            'detail': str(exc),
+            'detail': detail,
             'metrics': {},
             'fx': [],
         }), 200
@@ -336,12 +403,15 @@ def openbb_news():
     """OpenBB RSS plus the daily SF Fed news sentiment index."""
     try:
         return jsonify(build_news_panel(force=_force_refresh())), 200
+    except RefreshThrottled as exc:
+        return _refresh_throttled(exc)
     except Exception as exc:  # noqa: BLE001
+        detail = _safe_panel_error(exc)
         return jsonify({
             'status': 'empty',
             'badge': 'CONTEXT',
             'error': 'No se pudo leer el RSS de OpenBB.',
-            'detail': str(exc),
+            'detail': detail,
             'headlines': [],
             'sentiment': {'latest': None, 'series': []},
         }), 200
@@ -350,15 +420,18 @@ def openbb_news():
 @app.route('/api/equity-options/panel', methods=['GET'])
 def equity_options_panel():
     """Delayed Nasdaq equity option chain. Analysis and paper only."""
-    symbol = request.args.get('symbol') or 'SPY'
+    symbol = normalize_symbol(request.args.get('symbol', 'SPY'))
     try:
         return jsonify(build_equity_options_panel(symbol=symbol, force=_force_refresh())), 200
+    except RefreshThrottled as exc:
+        return _refresh_throttled(exc)
     except Exception as exc:  # noqa: BLE001
+        detail = _safe_panel_error(exc)
         return jsonify({
             'status': 'empty',
             'badge': 'DELAYED',
             'error': 'No se pudo armar la cadena de opciones.',
-            'detail': str(exc),
+            'detail': detail,
             'chain': {'strikes': []},
         }), 200
 
@@ -368,12 +441,15 @@ def assistant_command():
     """Read-only Bloomberg-style command. Never places an order."""
     try:
         return jsonify(answer_command(request.args.get('q') or '', fetcher=market_fetcher)), 200
+    except RefreshThrottled as exc:
+        return _refresh_throttled(exc)
     except Exception as exc:  # noqa: BLE001
+        detail = _safe_panel_error(exc)
         return jsonify({
             'ok': False,
             'orders': False,
             'text': 'El asistente no pudo leer el desk.',
-            'detail': str(exc),
+            'detail': detail,
         }), 200
 
 
@@ -509,7 +585,9 @@ def get_crypto_market(symbol):
 @app.route('/api/market/candles', methods=['GET'])
 def get_market_candles():
     """Binance LIVE candles for desk crypto; Yahoo DELAYED candles for equities and ETFs."""
-    symbol = str(request.args.get('symbol') or '').strip().upper()
+    if not str(request.args.get('symbol') or '').strip():
+        return jsonify({'error': 'symbol requerido', 'candles': [], 'feed': 'DELAYED', 'data_source': 'empty'}), 400
+    symbol = normalize_symbol(request.args.get('symbol'), default=None)
     interval = str(request.args.get('interval') or '1d').strip().lower()
     try:
         limit = int(request.args.get('limit') or 120)
@@ -524,7 +602,7 @@ def get_market_candles():
         return jsonify(payload), 200
     except Exception as e:
         return jsonify({
-            'error': str(e),
+            'error': _safe_panel_error(e),
             'symbol': symbol,
             'candles': [],
             'feed': 'DELAYED',
@@ -925,11 +1003,22 @@ def get_signal_backtest():
 
 # ==================== Main ====================
 
-if __name__ == '__main__':
+def _flask_bind_host():
+    return resolve_bind_host(os.environ.get('FLASK_HOST'))
+
+
+def run_dev_server():
+    host = _flask_bind_host()
+    port = int(os.environ.get('PORT', '5001'))
     print("🚀 QuantBoard desk backend starting...")
     print("💡 Market feeds: Binance LIVE crypto + Yahoo DELAYED WTI/Brent/DXY. No synthetic fallback.")
     start_market_updates()
 
-    port = int(os.environ.get('PORT', '5001'))
-    print(f"📡 Backend running on http://localhost:{port}")
-    socketio.run(app, host='0.0.0.0', port=port, debug=False, allow_unsafe_werkzeug=True)
+    print(f"📡 Backend running on http://{host}:{port}")
+    if host == '0.0.0.0':
+        print("⚠️ FLASK_HOST=0.0.0.0: el backend es accesible desde otras máquinas de la red.")
+    socketio.run(app, host=host, port=port, debug=False, allow_unsafe_werkzeug=True)
+
+
+if __name__ == '__main__':
+    run_dev_server()
