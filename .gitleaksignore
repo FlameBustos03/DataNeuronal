@@ -1,0 +1,5 @@
+# Historical, non-live preventive findings fixed by the security hardening PR.
+# These fingerprints apply only to the commits that introduced them.
+0a4370c35afa665bd39e9ab364b941890f45c48d:frontend/vite.config.js:client-side-finnhub-key:54
+f95b8ac34fe03d28d61841c483dc08cefab32b89:backend/app.py:hardcoded-flask-secret-fallback:29
+f95b8ac34fe03d28d61841c483dc08cefab32b89:frontend/src/utils/providers.js:client-side-finnhub-key:14
