@@ -117,7 +117,8 @@ class PredictionModel:
             from tensorflow.keras import layers
 
             model = keras.Sequential([
-                layers.LSTM(100, activation='relu', input_shape=(lookback, 1), return_sequences=True),
+                keras.Input(shape=(lookback, 1)),
+                layers.LSTM(100, activation='relu', return_sequences=True),
                 layers.Dropout(0.2),
                 layers.LSTM(100, activation='relu', return_sequences=False),
                 layers.Dropout(0.2),
