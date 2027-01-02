@@ -6,6 +6,7 @@ No API keys. Cached responses; callers may fall back to simulation when None/emp
 
 from __future__ import annotations
 
+import threading
 import time
 import warnings
 from datetime import datetime
@@ -37,6 +38,82 @@ YAHOO_SYMBOLS = {
     "DX-Y.NYB": "DX-Y.NYB",
 }
 
+# Chart interval -> Yahoo interval and the longest honest lookback Yahoo allows.
+YAHOO_CHART_INTERVALS = {
+    "1m": ("1m", "7d"),
+    "5m": ("5m", "60d"),
+    "15m": ("15m", "60d"),
+    "1h": ("1h", "730d"),
+    "4h": ("1h", "730d"),
+    "1d": ("1d", "5y"),
+}
+
+# Short Yahoo windows sometimes come back empty around holidays. Retry a longer window.
+YAHOO_PERIOD_FALLBACK = {
+    "1d": "5d",
+    "5d": "1mo",
+    "7d": "1mo",
+}
+
+
+def yahoo_chart_request(interval: str):
+    key = str(interval or "1d").strip().lower()
+    if key == "1d" or key == "d":
+        key = "1d"
+    if key not in YAHOO_CHART_INTERVALS:
+        key = "1d"
+    yahoo_interval, period = YAHOO_CHART_INTERVALS[key]
+    return key, yahoo_interval, period
+
+
+def frame_to_candles(frame, limit=120):
+    """Serialize a Yahoo OHLC frame. Empty input stays empty — no synthetic bars."""
+    if frame is None or getattr(frame, "empty", True):
+        return []
+    candles = []
+    for ts, row in frame.iterrows():
+        close = row.get("Close")
+        if close is None or pd.isna(close):
+            continue
+        stamp = pd.Timestamp(ts)
+        if stamp.tzinfo is None:
+            stamp = stamp.tz_localize("UTC")
+        open_ = row.get("Open")
+        high = row.get("High")
+        low = row.get("Low")
+        volume = row.get("Volume")
+        close_n = float(close)
+        candles.append({
+            "x": int(stamp.timestamp() * 1000),
+            "y": [
+                float(open_) if open_ is not None and not pd.isna(open_) else close_n,
+                float(high) if high is not None and not pd.isna(high) else close_n,
+                float(low) if low is not None and not pd.isna(low) else close_n,
+                close_n,
+            ],
+            "v": float(volume) if volume is not None and not pd.isna(volume) else 0.0,
+        })
+    limit = max(1, int(limit or 120))
+    return candles[-limit:]
+
+
+def aggregate_hourly_to_4h(frame):
+    if frame is None or getattr(frame, "empty", True):
+        return frame
+    work = frame.copy()
+    if not isinstance(work.index, pd.DatetimeIndex):
+        work.index = pd.to_datetime(work.index, utc=True)
+    elif work.index.tz is None:
+        work.index = work.index.tz_localize("UTC")
+    grouped = work.resample("4h").agg({
+        "Open": "first",
+        "High": "max",
+        "Low": "min",
+        "Close": "last",
+        "Volume": "sum",
+    })
+    return grouped.dropna(subset=["Close"])
+
 BINANCE_SYMBOLS = {
     "BTC": "BTCUSDT",
     "BTCUSD": "BTCUSDT",
@@ -45,12 +122,54 @@ BINANCE_SYMBOLS = {
     "SOL": "SOLUSDT",
     "SOLUSD": "SOLUSDT",
     "BNB": "BNBUSDT",
-    "DYDX": "DYDXUSDT",
+    "BNBUSD": "BNBUSDT",
     "XRP": "XRPUSDT",
+    "XRPUSD": "XRPUSDT",
     "DOGE": "DOGEUSDT",
+    "DOGEUSD": "DOGEUSDT",
+    "DYDX": "DYDXUSDT",
     "LINK": "LINKUSDT",
+    "LINKUSD": "LINKUSDT",
+    "AVAXUSD": "AVAXUSDT",
     "ADA": "ADAUSDT",
+    "ADAUSD": "ADAUSDT",
+    "DOTUSD": "DOTUSDT",
+    "LTCUSD": "LTCUSDT",
+    "BCHUSD": "BCHUSDT",
+    "ATOMUSD": "ATOMUSDT",
+    "NEARUSD": "NEARUSDT",
+    "APTUSD": "APTUSDT",
+    "ARBUSD": "ARBUSDT",
+    "OPUSD": "OPUSDT",
+    "SUIUSD": "SUIUSDT",
+    "TONUSD": "TONUSDT",
+    "TRXUSD": "TRXUSDT",
+    "FILUSD": "FILUSDT",
+    "AAVEUSD": "AAVEUSDT",
+    "UNIUSD": "UNIUSDT",
+    "INJUSD": "INJUSDT",
+    "FETUSD": "FETUSDT",
+    "RENDER": "RENDERUSDT",
+    "SEIUSD": "SEIUSDT",
+    "TIAUSD": "TIAUSDT",
+    "HBARUSD": "HBARUSDT",
+    "ICPUSD": "ICPUSDT",
+    "XLMUSD": "XLMUSDT",
+    "ETCUSD": "ETCUSDT",
+    "SHIBUSD": "SHIBUSDT",
+    "PEPEUSD": "PEPEUSDT",
+    "WIFUSD": "WIFUSDT",
+    "POLUSD": "POLUSDT",
+    "XAUUSD": "PAXGUSDT",
+    "EURUSD": "EURUSDT",
+    "GBPUSD": "GBPUSDT",
+    "AUDUSD": "AUDUSDT",
 }
+
+
+# yfinance shares download state. Concurrent Flask threads can otherwise
+# cache one ticker's bars under another ticker's name.
+_YF_LOCK = threading.Lock()
 
 
 def _flatten_yf_columns(df: pd.DataFrame) -> pd.DataFrame:
@@ -62,6 +181,23 @@ def _flatten_yf_columns(df: pd.DataFrame) -> pd.DataFrame:
         df.columns = [c[0] if isinstance(c, tuple) else c for c in df.columns]
     df = df.loc[:, ~pd.Index(df.columns).duplicated()]
     return df
+
+
+def select_yahoo_frame(df: pd.DataFrame, ticker: str) -> pd.DataFrame:
+    """Keep only the requested ticker when Yahoo returns a MultiIndex frame."""
+    if df is None or getattr(df, "empty", True):
+        return df
+    if isinstance(df.columns, pd.MultiIndex):
+        for level in range(df.columns.nlevels):
+            labels = [str(value) for value in df.columns.get_level_values(level)]
+            if ticker in labels:
+                return df.xs(ticker, axis=1, level=level)
+    return _flatten_yf_columns(df)
+
+
+def yahoo_download(tickers, **kwargs):
+    with _YF_LOCK:
+        return yf.download(tickers, **kwargs)
 
 
 class MarketDataFetcher:
@@ -104,6 +240,7 @@ class MarketDataFetcher:
         ticker: str,
         period: str = "1y",
         interval: str = "1d",
+        _retried: bool = False,
     ) -> Optional[pd.DataFrame]:
         yahoo = self.resolve_yahoo_ticker(ticker)
         cache_key = f"yf_hist:{yahoo}:{period}:{interval}"
@@ -113,7 +250,7 @@ class MarketDataFetcher:
 
         try:
             print(f"📊 Yahoo fetch {yahoo} period={period} interval={interval}")
-            data = yf.download(
+            data = yahoo_download(
                 yahoo,
                 period=period,
                 interval=interval,
@@ -121,10 +258,15 @@ class MarketDataFetcher:
                 auto_adjust=True,
                 threads=False,
             )
-            data = _flatten_yf_columns(data)
+            data = select_yahoo_frame(data, yahoo)
             if data is None or data.empty:
                 self.last_errors[cache_key] = "empty"
                 print(f"⚠️ No Yahoo data for {yahoo}")
+                fallback = None if _retried else YAHOO_PERIOD_FALLBACK.get(str(period))
+                if fallback:
+                    return self.fetch_historical_data(
+                        ticker, period=fallback, interval=interval, _retried=True
+                    )
                 return self._cache_get_stale(cache_key)
 
             required = ["Open", "High", "Low", "Close", "Volume"]
@@ -133,6 +275,11 @@ class MarketDataFetcher:
                     data[col] = np.nan
             data = data[required].dropna(subset=["Close"])
             if data.empty:
+                fallback = None if _retried else YAHOO_PERIOD_FALLBACK.get(str(period))
+                if fallback:
+                    return self.fetch_historical_data(
+                        ticker, period=fallback, interval=interval, _retried=True
+                    )
                 return self._cache_get_stale(cache_key)
 
             self._cache_set(cache_key, data)
@@ -142,7 +289,44 @@ class MarketDataFetcher:
         except Exception as e:
             self.last_errors[cache_key] = str(e)
             print(f"❌ Yahoo error {yahoo}: {e}")
+            fallback = None if _retried else YAHOO_PERIOD_FALLBACK.get(str(period))
+            if fallback:
+                return self.fetch_historical_data(
+                    ticker, period=fallback, interval=interval, _retried=True
+                )
             return self._cache_get_stale(cache_key)
+
+    def fetch_chart_candles(self, symbol: str, interval: str = "1d", limit: int = 120) -> Dict[str, Any]:
+        """Chart OHLC. Binance names stay LIVE; equities stay Yahoo DELAYED. Never synthetic."""
+        chart_interval, yahoo_interval, period = yahoo_chart_request(interval)
+        pair = self.resolve_binance_symbol(symbol)
+        if pair:
+            frame = self.fetch_binance_klines(pair, interval=chart_interval, limit=limit)
+            candles = frame_to_candles(frame, limit=limit)
+            return {
+                "symbol": str(symbol or "").upper(),
+                "interval": chart_interval,
+                "candles": candles,
+                "count": len(candles),
+                "source": "binance",
+                "feed": "LIVE",
+                "data_source": "live" if candles else "empty",
+                "note": "Velas Binance LIVE.",
+            }
+        frame = self.fetch_historical_data(symbol, period=period, interval=yahoo_interval)
+        if chart_interval == "4h":
+            frame = aggregate_hourly_to_4h(frame)
+        candles = frame_to_candles(frame, limit=limit)
+        return {
+            "symbol": str(symbol or "").upper(),
+            "interval": chart_interval,
+            "candles": candles,
+            "count": len(candles),
+            "source": "yahoo",
+            "feed": "DELAYED",
+            "data_source": "delayed" if candles else "empty",
+            "note": "Velas Yahoo delayed. No son el tape LIVE de Binance.",
+        }
 
     def fetch_yahoo_quote(self, ticker: str) -> Optional[Dict[str, Any]]:
         yahoo = self.resolve_yahoo_ticker(ticker)
@@ -168,6 +352,8 @@ class MarketDataFetcher:
         quote = {
             "symbol": yahoo,
             "source": "yahoo",
+            "data_source": "delayed",
+            "feed": "DELAYED",
             "price": float(last["Close"]),
             "open": float(last["Open"]) if not pd.isna(last["Open"]) else float(last["Close"]),
             "high": float(last["High"]) if not pd.isna(last["High"]) else float(last["Close"]),
@@ -185,9 +371,13 @@ class MarketDataFetcher:
         s = (symbol or "").upper().replace("/", "").replace("-", "")
         if s in BINANCE_SYMBOLS:
             return BINANCE_SYMBOLS[s]
-        if s.endswith("USDT"):
+        if s.endswith("USDT") and len(s) > 4:
             return s
-        return BINANCE_SYMBOLS.get(symbol)
+        if s.endswith("USD") and len(s) > 3:
+            mapped = BINANCE_SYMBOLS.get(s)
+            if mapped:
+                return mapped
+        return None
 
     def _binance_get(self, path: str, params: Optional[dict] = None, timeout: float = 8.0):
         last_err = None
@@ -274,21 +464,25 @@ class MarketDataFetcher:
             return self._cache_get_stale(cache_key)
 
     def fetch_live_bundle(self) -> Dict[str, Any]:
-        """Oil/DXY via Yahoo + crypto pack via Binance. data_source live|simulated."""
+        """Oil/DXY via Yahoo DELAYED + crypto pack via Binance LIVE."""
         bundle: Dict[str, Any] = {
-            "data_source": "simulated",
+            "data_source": "empty",
             "fetched_at": datetime.now().isoformat(),
             "assets": {},
             "errors": {},
         }
-        live_any = False
+        yahoo_any = False
+        binance_any = False
 
         for key, ticker in (("WTI", "CL=F"), ("BRENT", "BZ=F"), ("DXY", "DX-Y.NYB")):
             try:
                 q = self.fetch_yahoo_quote(ticker)
                 if q:
+                    q = dict(q)
+                    q["data_source"] = "delayed"
+                    q["feed"] = "DELAYED"
                     bundle["assets"][key] = q
-                    live_any = True
+                    yahoo_any = True
                 else:
                     bundle["errors"][key] = self.last_errors.get(f"yf_quote:{ticker}", "unavailable")
             except Exception as e:
@@ -299,19 +493,28 @@ class MarketDataFetcher:
                 q = self.fetch_binance_ticker(key)
                 if q:
                     q = dict(q)
+                    q["data_source"] = "live"
+                    q["feed"] = "LIVE"
                     kdf = self.fetch_binance_klines(key, interval="1h", limit=60)
                     if kdf is not None and not kdf.empty:
                         q["closes"] = [float(x) for x in kdf["Close"].tolist()]
                         q["volumes"] = [float(x) for x in kdf["Volume"].tolist()]
                     bundle["assets"][key] = q
-                    live_any = True
+                    binance_any = True
                 else:
                     pair = self.resolve_binance_symbol(key)
                     bundle["errors"][key] = self.last_errors.get(f"bn_ticker:{pair}", "unavailable")
             except Exception as e:
                 bundle["errors"][key] = str(e)
 
-        bundle["data_source"] = "live" if live_any else "simulated"
+        if yahoo_any and binance_any:
+            bundle["data_source"] = "mixed"
+        elif binance_any:
+            bundle["data_source"] = "live"
+        elif yahoo_any:
+            bundle["data_source"] = "delayed"
+        else:
+            bundle["data_source"] = "empty"
         return bundle
 
 
@@ -350,13 +553,13 @@ class MarketDataFetcher:
         quotes: Dict[str, Any] = {}
         try:
             print(f"📊 Yahoo batch quotes n={len(yahoo_list)}")
-            df = yf.download(
+            df = yahoo_download(
                 yahoo_list if len(yahoo_list) > 1 else yahoo_list[0],
                 period="5d",
                 interval="1d",
                 group_by="ticker",
                 auto_adjust=True,
-                threads=True,
+                threads=False,
                 progress=False,
             )
             if df is None or df.empty:
@@ -416,6 +619,28 @@ class MarketDataFetcher:
 
             for req, y in req_to_yahoo.items():
                 q = yahoo_quotes.get(y)
+                if not q:
+                    # A batch download can drop one ticker. Refill it before
+                    # the watchlist falls back to a REF seed price.
+                    filled = self.fetch_yahoo_quote(req)
+                    if filled and filled.get("price"):
+                        prev_close = float(filled.get("prev_close") or 0)
+                        price = float(filled["price"])
+                        change = ((price - prev_close) / prev_close * 100.0) if prev_close else 0.0
+                        q = {
+                            "symbol": y,
+                            "source": "yahoo",
+                            "data_source": "delayed",
+                            "price": price,
+                            "open": filled.get("open"),
+                            "high": filled.get("high"),
+                            "low": filled.get("low"),
+                            "volume": filled.get("volume") or 0,
+                            "prev_close": prev_close or price,
+                            "changePct": round(change, 4),
+                            "timestamp": filled.get("timestamp"),
+                        }
+                        yahoo_quotes[y] = q
                 if not q:
                     continue
                 # clone under request symbol

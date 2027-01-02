@@ -123,7 +123,7 @@ export default function AnalysisWorkspace({
   const needsCandles = !['forecast', 'indicators', 'rotation', 'backtest'].includes(tab);
   const live = isLiveSymbol(symbol);
   const { candles, status, error, retry } = useLiveCandles(
-    needsCandles && live ? symbol : null,
+    needsCandles ? symbol : null,
     interval,
     300
   );
@@ -132,8 +132,9 @@ export default function AnalysisWorkspace({
 
   const symbolOptions = useMemo(() => {
     const list = watch.map((w) => w.symbol).filter(isLiveSymbol);
-    return list.length ? list.slice(0, 8) : ['BTCUSD', 'ETHUSD', 'SOLUSD'];
-  }, [watch]);
+    const base = list.length ? list.slice(0, 8) : ['BTCUSD', 'ETHUSD', 'SOLUSD'];
+    return base.includes(symbol) ? base : [symbol, ...base].slice(0, 9);
+  }, [watch, symbol]);
 
   const pickSymbol = (s) => {
     setSymbol(s);
@@ -166,18 +167,6 @@ export default function AnalysisWorkspace({
       return (
         <Body>
           <BacktestPanel symbol={symbol} />
-        </Body>
-      );
-    }
-
-    if (!live) {
-      return (
-        <Body>
-          <Empty $minH="260px">
-            <strong>{symbol} no tiene feed live en este build</strong>
-            Los cálculos de estructura, volatilidad y patrones necesitan velas reales. Elige un
-            símbolo con badge LIVE para no analizar datos inventados.
-          </Empty>
         </Body>
       );
     }
@@ -225,7 +214,7 @@ export default function AnalysisWorkspace({
         title={`Analysis · ${active.label}`}
         subtitle={`${active.blurb}. Qué importa: el veredicto de esta mesa sobre ${symbol}. MTF y confluencia viven aquí en tabs — no un muro de indicadores.`}
       >
-        <Chip $tone={live ? 'up' : 'muted'}>{live ? 'LIVE' : 'REFERENCE'}</Chip>
+        <Chip $tone={live ? 'up' : 'warn'}>{live ? 'LIVE' : 'DELAYED'}</Chip>
         {needsCandles && (
           <Chip $tone={status === 'live' ? 'up' : status === 'error' ? 'down' : 'warn'}>
             {candles.length} velas
@@ -297,6 +286,9 @@ export default function AnalysisWorkspace({
 
       {needsCandles && status === 'reconnecting' && (
         <StatusBanner tone="warn" message={error || 'Reconectando feed de velas…'} />
+      )}
+      {needsCandles && status === 'delayed' && candles.length > 0 && (
+        <StatusBanner tone="warn" message={`${symbol} · velas Yahoo DELAYED. No es el tape LIVE de Binance.`} />
       )}
 
       <Frame>{renderTab()}</Frame>

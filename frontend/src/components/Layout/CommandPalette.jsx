@@ -3,6 +3,9 @@ import styled from 'styled-components';
 import { Search, CornerDownLeft } from 'lucide-react';
 import { FAMILIES, MODULES, moduleOf, familyOf } from '../../utils/deskMap';
 import { loadDeskWatchlist } from '../../utils/deskWatchlist';
+import { commandLooksLikeDesk } from '../../utils/contextPanel';
+
+const API = process.env.REACT_APP_API_URL || 'http://localhost:5001/api';
 
 const Scrim = styled.div`
   position: fixed;
@@ -157,12 +160,14 @@ export default function CommandPalette({
 }) {
   const [q, setQ] = useState('');
   const [hi, setHi] = useState(0);
+  const [answer, setAnswer] = useState('');
   const inputRef = useRef(null);
 
   useEffect(() => {
     if (!open) return undefined;
     setQ('');
     setHi(0);
+    setAnswer('');
     const t = setTimeout(() => inputRef.current?.focus(), 20);
     return () => clearTimeout(t);
   }, [open]);
@@ -243,6 +248,15 @@ export default function CommandPalette({
         setHi((i) => Math.max(0, i - 1));
       } else if (e.key === 'Enter') {
         e.preventDefault();
+        if (commandLooksLikeDesk(q)) {
+          const command = q.trim().replace(/^\//, '');
+          setAnswer('Leyendo el desk…');
+          fetch(`${API}/assistant/command?q=${encodeURIComponent(command)}`)
+            .then((response) => response.json())
+            .then((body) => setAnswer(body.text || 'Sin respuesta.'))
+            .catch(() => setAnswer('El asistente no respondió.'));
+          return;
+        }
         const row = items[hi];
         if (row) {
           row.run();
@@ -255,7 +269,7 @@ export default function CommandPalette({
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [open, items, hi, onClose]);
+  }, [open, items, hi, onClose, q]);
 
   if (!open) return null;
 
@@ -277,12 +291,17 @@ export default function CommandPalette({
             ref={inputRef}
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            placeholder={`Ir a un módulo o abrir ${symbol}…`}
+            placeholder={`Ir a un módulo, abrir ${symbol}, o MACRO / HOLDINGS SPY…`}
             aria-label="Command palette"
           />
         </Field>
+        {answer ? (
+          <div style={{ padding: '10px 14px', fontSize: 12, borderBottom: '1px solid var(--border)' }}>
+            {answer}
+          </div>
+        ) : null}
         <List>
-          {groups.length === 0 && (
+          {groups.length === 0 && !answer && (
             <div style={{ padding: 16, fontSize: 12, color: 'var(--text-muted)' }}>Sin coincidencias.</div>
           )}
           {groups.map((g) => (

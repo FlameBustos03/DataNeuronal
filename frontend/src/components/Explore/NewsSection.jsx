@@ -3,6 +3,7 @@ import styled from 'styled-components';
 import { Clock, Newspaper, RefreshCw } from 'lucide-react';
 import api from '../../utils/api';
 import { ErrorCenter, NewsSkeleton, StatusBanner } from '../common/LoadState';
+import OpenbbNewsStrip from '../Intel/OpenbbNewsStrip';
 
 /**
  * Live market news via backend RSS proxy (/api/news):
@@ -318,14 +319,15 @@ export default function NewsSection() {
 
   return (
     <Wrap>
+      <OpenbbNewsStrip />
       <Head>
         <h1>
           <Newspaper size={16} color="var(--primary)" />
           Market News
         </h1>
         <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-          <SrcChip $live={status === 'live'}>
-            {status === 'live' ? 'Live · RSS wire' : status === 'loading' ? 'Loading' : 'Feed error'}
+          <SrcChip $live={false}>
+            {status === 'live' ? 'RSS · DELAYED' : status === 'loading' ? 'Loading' : 'Feed error'}
           </SrcChip>
           <FilterBtn onClick={() => load()} title="Refresh">
             <RefreshCw size={12} />

@@ -7,6 +7,7 @@ import { updateAlertRule, loadAlertSound } from '../utils/alertRules';
 import { AlertManager } from '../utils/alerts';
 import NotificationManager, { pushBrowserNotification } from '../utils/notificationManager';
 import { formatLocalTime } from '../utils/localTime';
+import { formatDeskPrice } from '../utils/formatPrice';
 
 function playBeep() {
   try {
@@ -88,7 +89,7 @@ export function useAlertEngine({ onTrigger } = {}) {
 
       const chg = Number(ticker.changePct) || 0;
       const title = `Alerta · ${rule.symbol}`;
-      const message = `${describeRule(rule)} — last ${Number(ticker.price).toLocaleString()} (${chg >= 0 ? '+' : ''}${chg.toFixed(2)}%)${rule.message ? ` · ${rule.message}` : ''}`;
+      const message = `${describeRule(rule)} — last ${formatDeskPrice(ticker.price)} (${chg >= 0 ? '+' : ''}${chg.toFixed(2)}%)${rule.message ? ` · ${rule.message}` : ''}`;
       const up = rule.type === 'price_below' || rule.type === 'breakdown' || rule.type === 'rsi_os' ? false : chg >= 0;
 
       AlertManager[rule.priority === 'high' ? 'error' : 'success'](`${title}: ${message}`);

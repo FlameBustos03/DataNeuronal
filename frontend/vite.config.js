@@ -9,6 +9,7 @@ import path from 'path';
  */
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), ['REACT_APP_', 'VITE_']);
+  const apiProxy = process.env.QB_API_PROXY || 'http://127.0.0.1:5001';
   const pick = (...keys) => {
     for (const k of keys) {
       if (env[k] != null && env[k] !== '') return env[k];
@@ -29,11 +30,11 @@ export default defineConfig(({ mode }) => {
       host: '127.0.0.1',
       proxy: {
         '/api': {
-          target: 'http://127.0.0.1:5001',
+          target: apiProxy,
           changeOrigin: true,
         },
         '/socket.io': {
-          target: 'http://127.0.0.1:5001',
+          target: apiProxy,
           ws: true,
           changeOrigin: true,
         },

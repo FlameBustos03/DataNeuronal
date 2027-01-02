@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import styled from 'styled-components';
 import { calcPositionSize } from '../../utils/riskCalc';
+import { formatTicketPrice } from '../../utils/formatPrice';
 import {
   placeOrder,
   flatten,
@@ -198,14 +199,14 @@ export default function FlowTicket({
 
   useEffect(() => {
     if (Number.isFinite(preloadPrice)) {
-      setLimit(String(preloadPrice.toFixed(preloadPrice >= 10 ? 2 : 4)));
+      setLimit(formatTicketPrice(preloadPrice));
       setType((t) => (t === 'market' ? 'limit' : t));
     }
   }, [preloadPrice]);
 
   useEffect(() => {
     if (Number.isFinite(last) && !limit) {
-      setLimit(String(last.toFixed(last >= 10 ? 2 : 4)));
+      setLimit(formatTicketPrice(last));
     }
   }, [symbol, last, limit]);
 

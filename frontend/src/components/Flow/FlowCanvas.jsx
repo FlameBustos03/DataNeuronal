@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import styled from 'styled-components';
 import { formatLocalTime } from '../../utils/localTime';
+import { formatDeskPrice } from '../../utils/formatPrice';
 import { useThemeContext } from '../../context/ThemeContext';
 
 const Wrap = styled.div`
@@ -195,7 +196,7 @@ export default function FlowCanvas({
         ctx.fillStyle = paint.badgeText;
         ctx.font = '10px IBM Plex Mono, monospace';
         ctx.textAlign = 'center';
-        ctx.fillText(last >= 100 ? last.toFixed(1) : last.toFixed(last >= 10 ? 2 : 4), plotW + padR / 2, y + 3);
+        ctx.fillText(formatDeskPrice(last), plotW + padR / 2, y + 3);
       }
 
       (working || []).forEach((o) => {
@@ -303,7 +304,7 @@ export default function FlowCanvas({
       />
       {hud && (
         <Hud>
-          <span className="muted">PX</span> {hud.price >= 10 ? hud.price.toFixed(2) : hud.price.toFixed(4)}
+          <span className="muted">PX</span> {formatDeskPrice(hud.price)}
           {'  '}
           <span className="muted">BID</span> {hud.bid != null ? hud.bid : '—'}
           {'  '}

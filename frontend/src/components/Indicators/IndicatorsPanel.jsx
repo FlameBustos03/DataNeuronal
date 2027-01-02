@@ -12,6 +12,7 @@ import { evaluateConfluence } from '../../utils/confluence';
 import { publishConfluence } from '../../utils/confluenceBus';
 import { loadToggles, saveToggles, DEFAULT_ENABLED } from '../../utils/indicatorToggles';
 import { GaugeSkeleton, StatusBanner } from '../common/LoadState';
+import { formatDeskPrice } from '../../utils/formatPrice';
 
 const Wrap = styled.div`
   height: 100%;
@@ -277,14 +278,12 @@ const toneOf = (state) =>
     : 'neutral';
 
 export default function IndicatorsPanel({ initialSymbol = 'BTCUSD' }) {
-  const [symbol, setSymbol] = useState(
-    SYMBOLS.includes(initialSymbol) ? initialSymbol : 'BTCUSD'
-  );
+  const [symbol, setSymbol] = useState(initialSymbol || 'BTCUSD');
   const [enabled, setEnabled] = useState(() => loadToggles());
   const { candles, status, error, retry } = useLiveCandles(symbol, '5m', 120);
 
   useEffect(() => {
-    if (SYMBOLS.includes(initialSymbol)) setSymbol(initialSymbol);
+    if (initialSymbol) setSymbol(initialSymbol);
   }, [initialSymbol]);
 
   useEffect(() => {
@@ -386,7 +385,7 @@ export default function IndicatorsPanel({ initialSymbol = 'BTCUSD' }) {
       {(status === 'error' || status === 'reconnecting' || status === 'delayed') && (
         <StatusBanner
           tone={status === 'error' ? 'error' : 'warn'}
-          message={error || (status === 'delayed' ? 'Serving last good data · reconnecting feed' : 'Reconnecting indicators…')}
+          message={error || (status === 'delayed' ? 'Velas DELAYED. No es el tape LIVE de Binance.' : 'Reconnecting indicators…')}
           onRetry={status === 'error' ? retry : undefined}
         />
       )}
@@ -571,7 +570,7 @@ export default function IndicatorsPanel({ initialSymbol = 'BTCUSD' }) {
               </TileHead>
               <TileBody>
                 <BigVal $tone={toneOf(pack.macd.trend)}>
-                  <div className="v">{pack.macd.histogram.toFixed(2)}</div>
+                  <div className="v">{formatDeskPrice(pack.macd.histogram)}</div>
                   <div className="k">histogram</div>
                 </BigVal>
               </TileBody>
@@ -586,7 +585,7 @@ export default function IndicatorsPanel({ initialSymbol = 'BTCUSD' }) {
               <TileBody>
                 <BigVal $tone={pack.ema9 > pack.ema21 ? 'up' : 'down'}>
                   <div className="v" style={{ fontSize: 16 }}>
-                    {pack.ema9?.toFixed(2)} / {pack.ema21?.toFixed(2)}
+                    {formatDeskPrice(pack.ema9)} / {formatDeskPrice(pack.ema21)}
                   </div>
                   <div className="k">cross</div>
                 </BigVal>

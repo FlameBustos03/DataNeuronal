@@ -18,7 +18,9 @@ import { AlertManager } from '../../utils/alerts';
 import { StatusBanner, LoadingCenter } from '../common/LoadState';
 import BrandLogo from '../Brand/BrandLogo';
 import BacktestPanel from './BacktestPanel';
+import QuantContextPanel from './QuantContextPanel';
 import { formatLocalTime } from '../../utils/localTime';
+import { formatDeskPrice } from '../../utils/formatPrice';
 
 const Wrap = styled.div`
   height: 100%;
@@ -300,7 +302,7 @@ export default function QuantDesk({
 }) {
   const [tf, setTf] = useState(() => getLinked().interval || '15m');
   useEffect(() => subscribeLink((d) => { if (d?.interval) setTf(d.interval); }), []);
-  const { candles, status, error, retry } = useLiveCandles(isLiveSymbol(symbol) ? symbol : null, tf, 120);
+  const { candles, status, error, retry } = useLiveCandles(symbol, tf, 120);
   const { liveStats, loading } = useNeuralTree();
   const { regime } = useMarketRegime();
   const { rows: mtf } = useMultiTimeframe(symbol);
@@ -356,11 +358,7 @@ export default function QuantDesk({
   const connecting = status === 'connecting' || status === 'reconnecting';
   const verdict = q?.verdict || q?.action || 'ESPERAR';
   const why = (q?.reasons || []).filter(Boolean).slice(0, 6);
-  const lastPx = Number.isFinite(q?.last)
-    ? q.last >= 10
-      ? q.last.toFixed(2)
-      : q.last.toFixed(4)
-    : '—';
+  const lastPx = Number.isFinite(q?.last) ? formatDeskPrice(q.last) : '—';
   const updated = q?.updatedAt ? formatLocalTime(q.updatedAt) : '—';
 
   const sharePin = () => {
@@ -387,7 +385,7 @@ export default function QuantDesk({
           </h1>
         </div>
         <div className="meta">
-          {isLiveSymbol(symbol) ? 'LIVE' : 'REF'} · last {lastPx} · {align.label} · {regime.label} · {updated}
+          {isLiveSymbol(symbol) ? 'LIVE' : 'DELAYED'} · last {lastPx} · {align.label} · {regime.label} · {updated}
         </div>
       </Hero>
 
@@ -465,7 +463,7 @@ export default function QuantDesk({
                 <Scenario key={p.id} $pct={p.pct}>
                   <strong>{p.label}</strong>
                   <div className="bar"><div /></div>
-                  <span className="pct">{p.pct}%</span>
+                  <span className="pct">{Number(p.pct).toFixed(1)}%</span>
                   <span className="inv">
                     Target {p.target != null ? p.target.toFixed(p.target > 100 ? 1 : 4) : '—'}
                   </span>
@@ -572,6 +570,7 @@ export default function QuantDesk({
       )}
 
       <BacktestPanel symbol={symbol} />
+      <QuantContextPanel symbol={symbol} />
     </Wrap>
   );
 }

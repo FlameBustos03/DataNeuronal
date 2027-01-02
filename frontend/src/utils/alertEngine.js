@@ -4,6 +4,7 @@
  */
 
 import { lastRsi, calcCHoCH, calcFVG } from './advancedIndicators';
+import { formatDeskPrice } from './formatPrice';
 
 export const RULE_META = {
   price_above: { label: 'Precio cruza arriba', unit: 'price', group: 'price' },
@@ -43,9 +44,7 @@ export function crossTypeFor(target, last) {
 }
 
 function fmtPrice(n) {
-  const v = Number(n);
-  if (!Number.isFinite(v)) return '—';
-  return v.toLocaleString(undefined, { maximumFractionDigits: v < 10 ? 4 : 2 });
+  return formatDeskPrice(n);
 }
 
 export function describeRule(r) {

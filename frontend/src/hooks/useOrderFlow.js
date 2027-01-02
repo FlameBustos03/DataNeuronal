@@ -93,9 +93,9 @@ export function useOrderFlow(symbol) {
         cvdValue: 0,
         deltas: [],
         book: { bids: [], asks: [] },
-        quality: 'SIMULATED DEPTH',
-        status: 'synthetic',
-        error: 'Sin L2 Binance para este símbolo — ticket paper sigue usable',
+        quality: 'NO L2',
+        status: 'nol2',
+        error: 'Sin L2 Binance para este símbolo. El tape de profundidad sigue siendo crypto. El ticket paper sigue usable.',
         live: false,
       });
       return undefined;

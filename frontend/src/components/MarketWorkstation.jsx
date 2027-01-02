@@ -8,7 +8,6 @@ import { useAlertRules } from '../hooks/useAlertRules';
 import { alertPriceLines } from '../utils/alertEngine';
 import { useLiveCandles, useLiveTickers, isLiveSymbol } from '../hooks/useLiveMarket';
 import { useReferenceQuotes } from '../hooks/useReferenceQuotes';
-import { useIndicativeQuotes } from '../hooks/useIndicativeQuotes';
 import { useMultiTimeframe, mtfAlignment } from '../hooks/useMultiTimeframe';
 import { computeIndicatorPack, evaluateTradeSignal } from '../utils/tradeSignals';
 import { runAdvancedPack } from '../utils/advancedIndicators';
@@ -27,6 +26,7 @@ import { ChartSkeleton, StatusBanner } from './common/LoadState';
 import PriceFlash from './common/PriceFlash';
 import { Activity, CandlestickChart, Network, Wifi, WifiOff, Target, StickyNote, BookOpen, Waves } from 'lucide-react';
 import { formatLocalTime } from '../utils/localTime';
+import { formatDeskPrice } from '../utils/formatPrice';
 
 const Shell = styled.div`
   display: grid;
@@ -194,15 +194,15 @@ const ConnChip = styled.span`
     ${({ $tone }) =>
       $tone === 'live'
         ? 'color-mix(in srgb, var(--buy) 45%, transparent)'
-        : $tone === 'reconnecting'
+        : $tone === 'reconnecting' || $tone === 'delayed'
         ? 'color-mix(in srgb, var(--warning) 45%, transparent)'
         : 'var(--border)'};
   color: ${({ $tone }) =>
-    $tone === 'live' ? 'var(--buy)' : $tone === 'reconnecting' ? 'var(--warning)' : 'var(--text-muted)'};
+    $tone === 'live' ? 'var(--buy)' : $tone === 'reconnecting' || $tone === 'delayed' ? 'var(--warning)' : 'var(--text-muted)'};
   background: ${({ $tone }) =>
     $tone === 'live'
       ? 'color-mix(in srgb, var(--buy) 10%, transparent)'
-      : $tone === 'reconnecting'
+      : $tone === 'reconnecting' || $tone === 'delayed'
       ? 'color-mix(in srgb, var(--warning) 10%, transparent)'
       : 'transparent'};
 
@@ -497,8 +497,7 @@ function calcEMA(closes, period) {
   return ema;
 }
 
-const fmt = (n, d = 2) =>
-  n == null ? '—' : n >= 1000 ? n.toLocaleString(undefined, { maximumFractionDigits: 0 }) : Number(n).toFixed(d);
+const fmt = (n) => (n == null ? '—' : formatDeskPrice(n));
 
 export default function MarketWorkstation({ onOpenTree, onOpenQuant, onOpenFlow, onSymbolFocus, onDeskStatus, initialSymbol, onAddToNotebook, onOpenReplay }) {
   const [watchItems, setWatchItems] = useState(() => ensureFavoriteEtfs());
@@ -545,11 +544,10 @@ export default function MarketWorkstation({ onOpenTree, onOpenQuant, onOpenFlow,
   );
   const watchSymbols = useMemo(() => watchItems.map((w) => w.symbol), [watchItems]);
   const { tickers: liveTickers, status: wlStatus } = useLiveTickers(watchSymbols);
-  const { quotes: refQuotes } = useReferenceQuotes(watchSymbols, { limit: 48 });
-  const indQuotes = useIndicativeQuotes(watchSymbols);
+  const { quotes: refQuotes } = useReferenceQuotes(watchSymbols, { limit: 120 });
   const tickers = useMemo(
-    () => ({ ...indQuotes, ...refQuotes, ...liveTickers }),
-    [indQuotes, refQuotes, liveTickers]
+    () => ({ ...refQuotes, ...liveTickers }),
+    [refQuotes, liveTickers]
   );
   const { rows: mtf } = useMultiTimeframe(symbol.symbol);
   const mtfById = useMemo(() => Object.fromEntries((mtf || []).map((r) => [r.id, r])), [mtf]);
@@ -658,6 +656,8 @@ export default function MarketWorkstation({ onOpenTree, onOpenQuant, onOpenFlow,
       ? 'live'
       : status === 'error'
       ? 'demo'
+      : status === 'delayed'
+      ? 'delayed'
       : status === 'reconnecting' || status === 'connecting'
       ? 'reconnecting'
       : 'demo';
@@ -672,8 +672,10 @@ export default function MarketWorkstation({ onOpenTree, onOpenQuant, onOpenFlow,
       ? 'Reconnecting…'
       : status === 'error'
       ? 'Feed error'
+      : status === 'delayed'
+      ? 'DELAYED · Yahoo'
       : status === 'synthetic'
-      ? 'REFERENCE · no tape'
+      ? 'Sin velas'
       : 'No feed';
 
   const showChartSkeleton = !candles.length && (status === 'connecting' || status === 'reconnecting');
@@ -719,7 +721,7 @@ export default function MarketWorkstation({ onOpenTree, onOpenQuant, onOpenFlow,
               className="last"
               value={price}
               tone={up ? 'up' : 'down'}
-              format={(v) => fmt(v, Number(v) < 10 ? 4 : 2)}
+              format={(v) => fmt(v)}
               title="Último precio (flash verde/rojo al cambiar)"
             />
             <PriceFlash
@@ -802,10 +804,16 @@ export default function MarketWorkstation({ onOpenTree, onOpenQuant, onOpenFlow,
             onRetry={status === 'error' ? retryChart : undefined}
           />
         )}
+        {status === 'delayed' && (
+          <StatusBanner
+            tone="warn"
+            message={`${symbol.symbol} · velas Yahoo DELAYED. El tape LIVE sigue en Binance.`}
+          />
+        )}
         {status === 'synthetic' && (
           <StatusBanner
             tone="warn"
-            message={`${symbol.symbol} es REFERENCE — sin velas Binance. No inventamos un chart. Usa un símbolo LIVE o Finnhub (DELAYED last) en Data.`}
+            message={`${symbol.symbol} no tiene velas en este desk. No inventamos un chart.`}
           />
         )}
 
@@ -856,7 +864,7 @@ export default function MarketWorkstation({ onOpenTree, onOpenQuant, onOpenFlow,
           ) : (
             <StatusBanner
               tone="error"
-              message="No candles — retry live connection"
+              message={chartError || 'No candles — retry live connection'}
               onRetry={retryChart}
             />
           )}
@@ -872,14 +880,14 @@ export default function MarketWorkstation({ onOpenTree, onOpenQuant, onOpenFlow,
         </PanelHead>
         <QuoteCard $up={up}>
           <div className="pair">{symbol.name || symbol.symbol} · {interval === '1d' ? '1D' : interval}</div>
-          <div className="px">{fmt(price, Number(price) < 10 ? 4 : 2)}</div>
+          <div className="px">{fmt(price)}</div>
           <div className="chg">
             {Number(changePct) >= 0 ? '+' : ''}
             {Number(changePct).toFixed(2)}%
           </div>
           <div className="meta">
             {session.label}
-            {isLiveSymbol(symbol.symbol) ? ' · Binance' : ' · Reference'}
+            {isLiveSymbol(symbol.symbol) ? ' · Binance' : ' · Yahoo DELAYED'}
           </div>
           <div className="facts">
             {(confluence.reasons || tradeSignal.reasons || []).slice(0, 3).map((r) => (
@@ -929,7 +937,7 @@ export default function MarketWorkstation({ onOpenTree, onOpenQuant, onOpenFlow,
           </IndRow>
           <IndRow>
             <span className="name">Feed</span>
-            <span className="val">{isLiveSymbol(symbol.symbol) ? 'Binance WS' : 'Synthetic'}</span>
+            <span className="val">{isLiveSymbol(symbol.symbol) ? 'Binance WS' : 'Yahoo DELAYED'}</span>
           </IndRow>
           {(tradeSignal.reasons || []).slice(0, 2).map((r, i) => (
             <div
@@ -1043,7 +1051,7 @@ export default function MarketWorkstation({ onOpenTree, onOpenQuant, onOpenFlow,
             <div>
               <div style={{ color: 'var(--text-muted)', fontSize: 9, textTransform: 'uppercase' }}>Feed</div>
               <div style={{ fontFamily: 'var(--font-family-mono)', fontWeight: 600 }}>
-                {isLiveSymbol(symbol.symbol) ? 'Binance WS' : 'Synthetic'}
+                {isLiveSymbol(symbol.symbol) ? 'Binance WS' : 'Yahoo DELAYED'}
               </div>
             </div>
             <div>

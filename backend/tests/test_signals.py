@@ -29,3 +29,15 @@ def test_signal_insufficient_data():
     sig = build_asset_signal('X', [1, 2, 3], None, _Ind)
     assert sig['action'] == 'ESPERAR'
     assert 'insuficientes' in sig['reasons'][0].lower() or 'insuficientes' in ''.join(sig['reasons']).lower()
+
+
+def test_yahoo_signal_stays_delayed():
+    from analysis.signals import build_signals_bundle
+
+    closes = list(np.linspace(100, 110, 30))
+    payload = build_signals_bundle(
+        {'WTI': {'source': 'yahoo', 'closes': closes, 'price': 80.87}},
+        _Ind,
+    )
+    assert payload['data_source'] == 'delayed'
+    assert payload['signals']['WTI']['data_source'] == 'delayed'

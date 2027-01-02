@@ -153,6 +153,11 @@ const SECTION_ALIASES = {
   predictions: { section: 'analysis', analysisTab: 'forecast' },
   news: { section: 'intel', intelTab: 'news' },
   calendar: { section: 'intel', intelTab: 'catalysts' },
+  macro: { section: 'intel', intelTab: 'macro' },
+  derivatives: { section: 'intel', intelTab: 'derivatives' },
+  equities: { section: 'intel', intelTab: 'equities' },
+  cot: { section: 'intel', intelTab: 'cot' },
+  eqopt: { section: 'intel', intelTab: 'eqopt' },
   brief: { section: 'intel', intelTab: 'brief' },
   replay: { section: 'analysis', analysisTab: 'replay' },
   rotation: { section: 'analysis', analysisTab: 'rotation' },
@@ -786,7 +791,7 @@ function AppContent() {
               symbol={focusedSymbol}
               signal={deskStatus.signal}
               signalTone={deskStatus.tone}
-              feed={isLiveSymbol(focusedSymbol) ? 'Binance WS' : 'Synthetic'}
+              feed={isLiveSymbol(focusedSymbol) ? 'Binance WS' : 'Yahoo DELAYED'}
               lastTick={deskStatus.lastTick}
               feedQuality={deskStatus.feedQuality}
               section={activeSection}

@@ -4,10 +4,11 @@ import {
   ComposedChart, Line, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, ReferenceLine,
 } from 'recharts';
 import { TrendingUp, TrendingDown, Target, Clock3 } from 'lucide-react';
-import { useLiveCandles, isLiveSymbol } from '../hooks/useLiveMarket';
+import { useLiveCandles } from '../hooks/useLiveMarket';
 import { getLinked, subscribeLink } from '../utils/linkBus';
 import { computeIndicatorPack, evaluateTradeSignal } from '../utils/tradeSignals';
 import { LoadingCenter, StatusBanner } from './common/LoadState';
+import { formatDeskPrice } from '../utils/formatPrice';
 
 const Wrap = styled.div`
   height: 100%;
@@ -169,11 +170,10 @@ function buildLiveForecast(candles, signal) {
 }
 
 export default function PredictionPanel({ activeAsset = 'BTCUSD' }) {
-  const live = isLiveSymbol(activeAsset);
   const [tf, setTf] = useState(() => getLinked().interval || '15m');
   useEffect(() => subscribeLink((d) => { if (d?.interval) setTf(d.interval); }), []);
-  const { candles, status, retry } = useLiveCandles(live ? activeAsset : null, tf, 120);
-  const pack = useMemo(() => (live ? computeIndicatorPack(candles) : null), [live, candles]);
+  const { candles, status, retry } = useLiveCandles(activeAsset, tf, 120);
+  const pack = useMemo(() => (candles.length ? computeIndicatorPack(candles) : null), [candles]);
   const signal = useMemo(
     () =>
       evaluateTradeSignal(pack, {
@@ -184,27 +184,9 @@ export default function PredictionPanel({ activeAsset = 'BTCUSD' }) {
     [pack, candles]
   );
 
-  const model = useMemo(() => (live ? buildLiveForecast(candles, signal) : null), [live, candles, signal]);
+  const model = useMemo(() => (candles.length ? buildLiveForecast(candles, signal) : null), [candles, signal]);
 
-  if (!live) {
-    return (
-      <Wrap>
-        <Head>
-          <h1>
-            <Target size={16} color="var(--primary)" />
-            Forecast · {String(activeAsset).toUpperCase()}
-          </h1>
-          <SourceBadge $demo>Sin tape LIVE</SourceBadge>
-        </Head>
-        <StatusBanner
-          tone="warn"
-          message="No hay forecast para este símbolo. El LSTM de petróleo es solo un modelo experimental de investigación y no está conectado aquí — no inventamos una serie DEMO. Abre un par LIVE (BTC, ETH…) para el path de velas + indicadores."
-        />
-      </Wrap>
-    );
-  }
-
-  const loading = status === 'connecting' && !candles.length;
+  const loading = (status === 'connecting' || status === 'delayed') && !candles.length;
 
   if (loading) {
     return (
@@ -245,7 +227,7 @@ export default function PredictionPanel({ activeAsset = 'BTCUSD' }) {
           Forecast · {String(activeAsset).toUpperCase()} · {tf} · {model.horizon}d
         </h1>
         <SourceBadge $demo={status !== 'live'}>
-          {status === 'live' ? 'Live path · indicators' : status}
+          {status === 'live' ? 'Live path · indicators' : status === 'delayed' ? 'Delayed path · Yahoo' : status}
         </SourceBadge>
       </Head>
 
@@ -265,8 +247,8 @@ export default function PredictionPanel({ activeAsset = 'BTCUSD' }) {
           <span className="k">
             <Target size={12} /> Target D+{model.horizon}
           </span>
-          <span className="v">${model.target.toFixed(2)}</span>
-          <span className="sub">from ${model.base.toFixed(2)}</span>
+          <span className="v">${formatDeskPrice(model.target)}</span>
+          <span className="sub">from ${formatDeskPrice(model.base)}</span>
         </HeroCard>
 
         <HeroCard>
@@ -282,7 +264,7 @@ export default function PredictionPanel({ activeAsset = 'BTCUSD' }) {
             <Clock3 size={12} /> Range
           </span>
           <span className="v" style={{ fontSize: 16 }}>
-            ${model.lowEnd.toFixed(2)} — ${model.highEnd.toFixed(2)}
+            ${formatDeskPrice(model.lowEnd)} — ${formatDeskPrice(model.highEnd)}
           </span>
           <span className="sub">uncertainty band</span>
         </HeroCard>
@@ -299,7 +281,7 @@ export default function PredictionPanel({ activeAsset = 'BTCUSD' }) {
                 domain={['auto', 'auto']}
                 tick={{ fontSize: 10, fill: '#A1A4B0' }}
                 stroke="#2A2E39"
-                tickFormatter={(v) => `$${v.toFixed(1)}`}
+                tickFormatter={(v) => `$${formatDeskPrice(v)}`}
               />
               <Tooltip
                 contentStyle={{
@@ -309,8 +291,8 @@ export default function PredictionPanel({ activeAsset = 'BTCUSD' }) {
                   fontSize: 11,
                 }}
                 formatter={(value, name) => {
-                  if (name === 'band') return [`$${value[0].toFixed(2)} — $${value[1].toFixed(2)}`, 'Range'];
-                  return [`$${Number(value).toFixed(2)}`, 'Path'];
+                  if (name === 'band') return [`$${formatDeskPrice(value[0])} — $${formatDeskPrice(value[1])}`, 'Range'];
+                  return [`$${formatDeskPrice(value)}`, 'Path'];
                 }}
               />
               <ReferenceLine y={model.base} stroke="#A1A4B0" strokeDasharray="4 4" />
@@ -332,7 +314,7 @@ export default function PredictionPanel({ activeAsset = 'BTCUSD' }) {
       </ChartPanel>
 
       <Note>
-        Path derivado de velas 15m LIVE + sesgo de indicadores. La banda escala con volatilidad realizada — no es garantía de broker.
+        Path derivado de velas {tf} {status === 'live' ? 'LIVE' : 'DELAYED'} + sesgo de indicadores. La banda escala con volatilidad realizada — no es garantía de broker.
         {model.reasons?.[0] ? ` · ${model.reasons[0]}` : ''}
       </Note>
     </Wrap>

@@ -2,6 +2,8 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   Newspaper,
   CalendarClock,
+  Landmark,
+  Activity,
   Gauge,
   Flame,
   Layers,
@@ -13,10 +15,17 @@ import {
   Waves,
   Atom,
   BookOpen,
+  Briefcase,
+  ShieldAlert as CotIcon,
 } from 'lucide-react';
 import NewsSection from '../Explore/NewsSection';
 import CalendarHub from './CalendarHub';
 import DailyBrief from './DailyBrief';
+import MacroPanel from './MacroPanel';
+import DerivativesPanel from './DerivativesPanel';
+import EquitiesPanel from './EquitiesPanel';
+import PositioningPanel from './PositioningPanel';
+import EquityOptionsPanel from './EquityOptionsPanel';
 import { fetchFinnhubCalendar } from '../../utils/calendarFeed';
 import {
   SentimentRadar,
@@ -43,6 +52,11 @@ import { formatLocalTime } from '../../utils/localTime';
 const TABS = [
   { id: 'brief', label: 'Daily Brief', icon: Sparkles, blurb: '3 movers · 2 catalizadores · 1 régimen' },
   { id: 'news', label: 'News Pulse', icon: Newspaper, blurb: 'Wire con portadas e impacto' },
+  { id: 'macro', label: 'Macro', icon: Landmark, blurb: 'Curva, inflación y calendario de la Fed' },
+  { id: 'derivatives', label: 'Derivados', icon: Activity, blurb: 'Funding, DVOL y opciones de BTC y ETH' },
+  { id: 'equities', label: 'Equities', icon: Briefcase, blurb: 'Quotes delayed, holdings y estados SEC' },
+  { id: 'cot', label: 'COT', icon: CotIcon, blurb: 'Posicionamiento CFTC y petróleo EIA' },
+  { id: 'eqopt', label: 'Opciones', icon: CandlestickChart, blurb: 'Cadenas delayed para análisis y paper' },
   { id: 'catalysts', label: 'Calendar + Earnings', icon: CalendarClock, blurb: 'CPI, FOMC, NFP, earnings' },
   { id: 'sentiment', label: 'Sentiment Radar', icon: Gauge, blurb: 'Proxy propio de miedo/codicia' },
   { id: 'flow', label: 'Flow Brief', icon: Flame, blurb: 'Líderes, rezagados y volumen' },
@@ -147,7 +161,7 @@ export default function IntelHub({
         })}
       </SubNav>
 
-      {status === 'error' && tab !== 'news' && tab !== 'catalysts' && tab !== 'brief' && (
+      {status === 'error' && tab !== 'news' && tab !== 'catalysts' && tab !== 'brief' && tab !== 'macro' && tab !== 'derivatives' && tab !== 'equities' && tab !== 'cot' && tab !== 'eqopt' && (
         <StatusBanner tone="error" message={error || 'Feed 24h offline'} onRetry={retry} />
       )}
 
@@ -168,6 +182,11 @@ export default function IntelHub({
               }}
             />
           )}
+          {tab === 'macro' && <MacroPanel />}
+          {tab === 'derivatives' && <DerivativesPanel />}
+          {tab === 'equities' && <EquitiesPanel />}
+          {tab === 'cot' && <PositioningPanel />}
+          {tab === 'eqopt' && <EquityOptionsPanel />}
           {tab === 'catalysts' && <CalendarHub onPickSymbol={pick} onOpenChart={onOpenChart} />}
           {tab === 'sentiment' && <SentimentRadar stats={stats} regime={regime} />}
           {tab === 'flow' && <FlowBrief stats={stats} onPickSymbol={pick} />}

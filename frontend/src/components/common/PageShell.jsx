@@ -1,5 +1,6 @@
 import React from 'react';
 import styled from 'styled-components';
+import { formatDeskPrice } from '../../utils/formatPrice';
 
 /**
  * Shared page furniture so every desk section reads like the same product:
@@ -343,13 +344,7 @@ export const Note = styled.p`
   svg { width: 12px; height: 12px; flex-shrink: 0; margin-top: 1px; }
 `;
 
-export const fmtPrice = (p) => {
-  const n = Number(p);
-  if (!Number.isFinite(n)) return '—';
-  if (n >= 1000) return n.toLocaleString(undefined, { maximumFractionDigits: 0 });
-  if (n >= 10) return n.toFixed(2);
-  return n.toFixed(4);
-};
+export const fmtPrice = formatDeskPrice;
 
 export const fmtPct = (n) => {
   const v = Number(n);

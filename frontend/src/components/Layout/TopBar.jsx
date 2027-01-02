@@ -351,24 +351,40 @@ export const TopBar = ({
       <RightSection>
         <LiveFeedBadge
           role="status"
-          $live={liveDataSource === 'live'}
+          $live={liveDataSource === 'live' || liveDataSource === 'mixed'}
           title={
             liveDataSource === 'live'
-              ? 'Datos de mercado en vivo (Yahoo + Binance). Última actualización del feed del backend.'
-              : liveDataSource === 'simulated'
-              ? 'Fallback simulado — la fuente en vivo no respondió. Precios no son de mercado real.'
+              ? 'Crypto Binance LIVE. Última actualización del feed del backend.'
+              : liveDataSource === 'mixed'
+              ? 'Binance LIVE para crypto. Yahoo DELAYED para WTI, DXY y ETFs.'
+              : liveDataSource === 'delayed'
+              ? 'Yahoo DELAYED. El tape LIVE de crypto no está en este snapshot.'
+              : liveDataSource === 'empty'
+              ? 'Sin snapshot de mercado. No se inventan precios.'
               : 'Estado del feed de mercado desconocido'
           }
           aria-label={
             liveDataSource === 'live'
               ? 'Fuente de datos: en vivo'
-              : liveDataSource === 'simulated'
-              ? 'Fuente de datos: simulado'
+              : liveDataSource === 'mixed'
+              ? 'Fuente de datos: mixto'
+              : liveDataSource === 'delayed'
+              ? 'Fuente de datos: delayed'
+              : liveDataSource === 'empty'
+              ? 'Fuente de datos: vacío'
               : 'Fuente de datos: desconocida'
           }
         >
           <span className="dot" aria-hidden />
-          {liveDataSource === 'live' ? 'En vivo' : liveDataSource === 'simulated' ? 'Simulado' : '…'}
+          {liveDataSource === 'live'
+            ? 'En vivo'
+            : liveDataSource === 'mixed'
+            ? 'Mixto'
+            : liveDataSource === 'delayed'
+            ? 'Delayed'
+            : liveDataSource === 'empty'
+            ? 'Vacío'
+            : '…'}
           <span className="meta">{formatClock(liveDataUpdatedAt)}</span>
         </LiveFeedBadge>
 

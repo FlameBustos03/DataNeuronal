@@ -22,6 +22,14 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from indicators.technical_indicators import TechnicalIndicators
 from data.market_data import MarketDataFetcher
 from data.live_updates import LiveMarketUpdater
+from data.openbb_macro import build_macro_panel
+from data.openbb_derivatives import build_derivatives_panel
+from data.openbb_equities import build_equities_panel
+from data.openbb_cot import build_cot_panel
+from data.openbb_news import build_news_panel
+from data.openbb_equity_options import build_equity_options_panel
+from data.quant_context import build_quant_panel
+from data.desk_assistant import answer_command
 from analysis.signals import build_asset_signal, build_signals_bundle, pearson_correlation
 from analysis.backtest import walk_forward
 from models.prediction_model import PredictionModel
@@ -74,7 +82,7 @@ market_state = {
     'timestamp': datetime.now().isoformat(),
     'nodes': [],
     'connections': [],
-    'data_source': 'simulated',
+    'data_source': 'unknown',
 }
 
 streaming_clients = set()
@@ -153,24 +161,22 @@ def health():
         'market_price': market_state.get('price'),
     }), 200
 
-def _build_synthetic_ohlcv(days=120, base_price=75.0):
-    """Deterministic-ish synthetic OHLCV when Yahoo Finance is unavailable."""
-    dates = pd.date_range(end=datetime.now(), periods=days, freq='D')
-    prices = []
-    price = base_price
-    rng = np.random.default_rng(42)
-    for i in range(days):
-        price = max(50.0, price + float(rng.normal(0, 0.6)) + 0.02 * np.sin(i / 8))
-        prices.append(price)
-    closes = np.array(prices)
-    highs = closes + rng.uniform(0.2, 1.2, size=days)
-    lows = closes - rng.uniform(0.2, 1.2, size=days)
-    opens = closes + rng.uniform(-0.5, 0.5, size=days)
-    volumes = rng.uniform(1.5e6, 3.5e6, size=days)
-    return pd.DataFrame(
-        {'Open': opens, 'High': highs, 'Low': lows, 'Close': closes, 'Volume': volumes},
-        index=dates,
-    )
+def _empty_market_payload(market, reason):
+    """Honest empty payload. Never invents WTI, DXY, or crypto bars."""
+    return {
+        'market': market,
+        'source': 'empty',
+        'data_source': 'empty',
+        'feed': 'DELAYED' if market in ('USD/OIL', 'USD/INDEX') else 'LIVE',
+        'error': reason,
+        'timestamp': datetime.now().isoformat(),
+        'current_price': None,
+        'high': None,
+        'low': None,
+        'volume': None,
+        'indicators': {},
+        'historical': {'dates': [], 'prices': [], 'rsi': [], 'ema_9': [], 'ema_21': [], 'volume': []},
+    }
 
 
 def _market_payload_from_df(df, source='live', market='USD/OIL'):
@@ -180,11 +186,19 @@ def _market_payload_from_df(df, source='live', market='USD/OIL'):
     df['EMA_21'] = indicators.calculate_ema(df['Close'], 21)
     df['Volume_SMA'] = df['Volume'].rolling(window=20).mean()
     latest = df.iloc[-1]
-    data_source = 'simulated' if source in ('synthetic', 'simulated') else 'live'
+    if source in ('synthetic', 'simulated'):
+        data_source = 'simulated'
+    elif source in ('delayed', 'yahoo'):
+        data_source = 'delayed'
+    elif source == 'live':
+        data_source = 'live'
+    else:
+        data_source = source or 'empty'
     return {
         'market': market,
         'source': data_source,
         'data_source': data_source,
+        'feed': 'DELAYED' if data_source == 'delayed' else 'LIVE' if data_source == 'live' else data_source.upper(),
         'timestamp': df.index[-1].isoformat() if hasattr(df.index[-1], 'isoformat') else str(df.index[-1]),
         'current_price': float(latest['Close']),
         'high': float(latest['High']),
@@ -215,6 +229,152 @@ NEWS_FEEDS = [
     ('BBC Business', 'https://feeds.bbci.co.uk/news/business/rss.xml'),
     ('CNBC', 'https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=10000664'),
 ]
+
+
+@app.route('/api/macro/panel', methods=['GET'])
+def macro_panel():
+    """Yield curve, CPI and Fed calendar from local OpenBB. Cached. Never LIVE."""
+    force = str(request.args.get('refresh') or '').lower() in ('1', 'true', 'yes')
+    try:
+        return jsonify(build_macro_panel(force=force)), 200
+    except Exception as exc:  # noqa: BLE001
+        return jsonify({
+            'status': 'empty',
+            'badge': 'CONTEXT',
+            'feed': 'DELAYED',
+            'source': 'openbb',
+            'error': 'No se pudo armar el panel macro.',
+            'detail': str(exc),
+            'yield_curve': {'points': []},
+            'cpi': {'series': []},
+            'calendar': [],
+            'errors': {'panel': 'No se pudo armar el panel macro.'},
+        }), 200
+
+
+@app.route('/api/derivatives/panel', methods=['GET'])
+def derivatives_panel():
+    """Deribit funding, DVOL and option open interest. Cached. Context only."""
+    force = str(request.args.get('refresh') or '').lower() in ('1', 'true', 'yes')
+    try:
+        return jsonify(build_derivatives_panel(force=force)), 200
+    except Exception as exc:  # noqa: BLE001
+        return jsonify({
+            'status': 'empty',
+            'badge': 'CONTEXT',
+            'feed': 'CONTEXT',
+            'source': 'openbb',
+            'provider': 'deribit',
+            'error': 'No se pudo armar el panel de derivados.',
+            'detail': str(exc),
+            'assets': [],
+            'errors': {'panel': 'No se pudo armar el panel de derivados.'},
+        }), 200
+
+
+def _force_refresh():
+    return str(request.args.get('refresh') or '').lower() in ('1', 'true', 'yes')
+
+
+@app.route('/api/equities/panel', methods=['GET'])
+def equities_panel():
+    """Delayed Nasdaq quotes, ETF holdings and SEC financials. Never LIVE."""
+    symbol = request.args.get('symbol') or 'SPY'
+    try:
+        return jsonify(build_equities_panel(symbol=symbol, force=_force_refresh())), 200
+    except Exception as exc:  # noqa: BLE001
+        return jsonify({
+            'status': 'empty',
+            'badge': 'DELAYED',
+            'feed': 'DELAYED',
+            'source': 'openbb',
+            'error': 'No se pudo armar el panel de equities.',
+            'detail': str(exc),
+            'quotes': [],
+            'holdings': [],
+            'financials': [],
+        }), 200
+
+
+@app.route('/api/cot/panel', methods=['GET'])
+def cot_panel():
+    """Weekly CFTC positioning and EIA oil context. EIA needs a key."""
+    try:
+        return jsonify(build_cot_panel(force=_force_refresh())), 200
+    except Exception as exc:  # noqa: BLE001
+        return jsonify({
+            'status': 'empty',
+            'badge': 'CONTEXT',
+            'feed': 'DELAYED',
+            'source': 'openbb',
+            'error': 'No se pudo armar el panel COT.',
+            'detail': str(exc),
+            'markets': [],
+            'eia': {'status': 'empty'},
+        }), 200
+
+
+@app.route('/api/quant/context', methods=['GET'])
+def quant_context():
+    """Descriptive Sortino, beta, factors, cointegration, GARCH and ECB FX."""
+    symbol = request.args.get('symbol') or 'SPY'
+    try:
+        return jsonify(build_quant_panel(symbol=symbol, fetcher=market_fetcher, force=_force_refresh())), 200
+    except Exception as exc:  # noqa: BLE001
+        return jsonify({
+            'status': 'empty',
+            'badge': 'CONTEXT',
+            'error': 'No se pudieron calcular las métricas.',
+            'detail': str(exc),
+            'metrics': {},
+            'fx': [],
+        }), 200
+
+
+@app.route('/api/news/openbb', methods=['GET'])
+def openbb_news():
+    """OpenBB RSS plus the daily SF Fed news sentiment index."""
+    try:
+        return jsonify(build_news_panel(force=_force_refresh())), 200
+    except Exception as exc:  # noqa: BLE001
+        return jsonify({
+            'status': 'empty',
+            'badge': 'CONTEXT',
+            'error': 'No se pudo leer el RSS de OpenBB.',
+            'detail': str(exc),
+            'headlines': [],
+            'sentiment': {'latest': None, 'series': []},
+        }), 200
+
+
+@app.route('/api/equity-options/panel', methods=['GET'])
+def equity_options_panel():
+    """Delayed Nasdaq equity option chain. Analysis and paper only."""
+    symbol = request.args.get('symbol') or 'SPY'
+    try:
+        return jsonify(build_equity_options_panel(symbol=symbol, force=_force_refresh())), 200
+    except Exception as exc:  # noqa: BLE001
+        return jsonify({
+            'status': 'empty',
+            'badge': 'DELAYED',
+            'error': 'No se pudo armar la cadena de opciones.',
+            'detail': str(exc),
+            'chain': {'strikes': []},
+        }), 200
+
+
+@app.route('/api/assistant/command', methods=['GET'])
+def assistant_command():
+    """Read-only Bloomberg-style command. Never places an order."""
+    try:
+        return jsonify(answer_command(request.args.get('q') or '', fetcher=market_fetcher)), 200
+    except Exception as exc:  # noqa: BLE001
+        return jsonify({
+            'ok': False,
+            'orders': False,
+            'text': 'El asistente no pudo leer el desk.',
+            'detail': str(exc),
+        }), 200
 
 
 @app.route('/api/news', methods=['GET'])
@@ -289,14 +449,11 @@ def get_usd_oil_data():
         period = request.args.get('period', '1y')
 
         df = market_fetcher.fetch_historical_data('CL=F', period)
-        source = 'live'
-
         if df is None or df.empty:
-            print('⚠️ Yahoo Finance unavailable — serving simulated USD/OIL series')
-            df = _build_synthetic_ohlcv(base_price=float(market_state.get('price') or 75.0))
-            source = 'simulated'
+            print('⚠️ Yahoo WTI unavailable — empty delayed payload, no synthetic series')
+            return jsonify(_empty_market_payload('USD/OIL', 'Yahoo WTI delayed no disponible')), 200
 
-        return jsonify(_market_payload_from_df(df, source=source, market='USD/OIL')), 200
+        return jsonify(_market_payload_from_df(df, source='delayed', market='USD/OIL')), 200
 
     except Exception as e:
         print(f"Error fetching USD/OIL data: {str(e)}")
@@ -309,12 +466,10 @@ def get_usd_index_data():
     try:
         period = request.args.get('period', '1y')
         df = market_fetcher.fetch_historical_data('DX-Y.NYB', period)
-        source = 'live'
         if df is None or df.empty:
-            print('⚠️ Yahoo DXY unavailable — simulated series')
-            df = _build_synthetic_ohlcv(base_price=104.0)
-            source = 'simulated'
-        return jsonify(_market_payload_from_df(df, source=source, market='USD/INDEX')), 200
+            print('⚠️ Yahoo DXY unavailable — empty delayed payload, no synthetic series')
+            return jsonify(_empty_market_payload('USD/INDEX', 'Yahoo DXY delayed no disponible')), 200
+        return jsonify(_market_payload_from_df(df, source='delayed', market='USD/INDEX')), 200
     except Exception as e:
         print(f"Error fetching USD/INDEX: {e}")
         return jsonify({'error': str(e)}), 500
@@ -331,8 +486,8 @@ def get_crypto_market(symbol):
         if df is None or df.empty:
             return jsonify({
                 'market': symbol.upper(),
-                'source': 'simulated',
-                'data_source': 'simulated',
+                'source': 'empty',
+                'data_source': 'empty',
                 'error': 'Binance unavailable',
                 'timestamp': datetime.now().isoformat(),
             }), 503
@@ -351,14 +506,40 @@ def get_crypto_market(symbol):
 
 
 
+@app.route('/api/market/candles', methods=['GET'])
+def get_market_candles():
+    """Binance LIVE candles for desk crypto; Yahoo DELAYED candles for equities and ETFs."""
+    symbol = str(request.args.get('symbol') or '').strip().upper()
+    interval = str(request.args.get('interval') or '1d').strip().lower()
+    try:
+        limit = int(request.args.get('limit') or 120)
+    except (TypeError, ValueError):
+        limit = 120
+    limit = max(1, min(limit, 800))
+    if not symbol:
+        return jsonify({'error': 'symbol requerido', 'candles': [], 'feed': 'DELAYED', 'data_source': 'empty'}), 400
+    try:
+        payload = market_fetcher.fetch_chart_candles(symbol, interval=interval, limit=limit)
+        payload['timestamp'] = datetime.now().isoformat()
+        return jsonify(payload), 200
+    except Exception as e:
+        return jsonify({
+            'error': str(e),
+            'symbol': symbol,
+            'candles': [],
+            'feed': 'DELAYED',
+            'data_source': 'error',
+        }), 500
+
+
 @app.route('/api/market/quotes', methods=['GET'])
 def get_market_quotes():
     """Batch delayed Yahoo quotes for equities/ETFs (watchlist). Free, no key."""
     try:
         raw = request.args.get('symbols') or ''
         symbols = [s.strip().upper() for s in raw.split(',') if s.strip()]
-        limit = int(request.args.get('limit') or 48)
-        limit = max(1, min(limit, 64))
+        limit = int(request.args.get('limit') or 64)
+        limit = max(1, min(limit, 80))
         if not symbols:
             return jsonify({'quotes': {}, 'data_source': 'empty', 'count': 0}), 200
         payload = market_fetcher.fetch_yahoo_quotes_batch(symbols, limit=limit)
@@ -381,7 +562,7 @@ def get_live_bundle():
         }
         return jsonify(bundle), 200
     except Exception as e:
-        return jsonify({'error': str(e), 'data_source': 'simulated'}), 500
+        return jsonify({'error': str(e), 'data_source': 'empty'}), 500
 
 
 @app.route('/api/market/predictions', methods=['GET'])
@@ -517,6 +698,7 @@ def get_advanced_analysis():
         prices = data.get('prices') or []
         market = data.get('market', 'USD/OIL')
         volumes = data.get('volumes')
+        asset = {}
 
         if (not prices or len(prices) < 30) and not data.get('prices'):
             # Pull live closes for a known key
@@ -525,26 +707,48 @@ def get_advanced_analysis():
             mapping = {
                 'USDOIL': 'WTI', 'CL=F': 'WTI', 'WTI': 'WTI',
                 'USDINDEX': 'DXY', 'DXY': 'DXY', 'DX-Y.NYB': 'DXY',
-                'BTC': 'BTC', 'BTCUSD': 'BTC', 'ETH': 'ETH', 'DYDX': 'DYDX', 'SOL': 'SOL',
+                'BTC': 'BTC', 'BTCUSD': 'BTC', 'ETH': 'ETH', 'ETHUSD': 'ETH',
+                'DYDX': 'DYDX', 'SOL': 'SOL', 'SOLUSD': 'SOL',
             }
-            asset_key = mapping.get(key, key if key in (bundle.get('assets') or {}) else 'WTI')
-            asset = (bundle.get('assets') or {}).get(asset_key) or {}
+            assets = bundle.get('assets') or {}
+            asset_key = mapping.get(key) or (key if key in assets else None)
+            asset = assets.get(asset_key) or {} if asset_key else {}
             prices = asset.get('closes') or []
             volumes = asset.get('volumes')
-            market = asset_key
+            if asset_key:
+                market = asset_key
+            if (not prices or len(prices) < 20) and market_fetcher.resolve_binance_symbol(key):
+                df = market_fetcher.fetch_binance_klines(key, interval='1h', limit=120)
+                if df is not None and not df.empty:
+                    prices = [float(x) for x in df['Close'].tolist()]
+                    volumes = [float(x) for x in df['Volume'].tolist()]
+                    asset = {'source': 'binance'}
+                    market = key
+            elif not prices or len(prices) < 20:
+                yahoo_key = {'WTI': 'CL=F', 'BRENT': 'BZ=F', 'DXY': 'DX-Y.NYB'}.get(key, key)
+                df = market_fetcher.fetch_historical_data(yahoo_key, period='6mo', interval='1d')
+                if df is not None and not df.empty:
+                    prices = [float(x) for x in df['Close'].tolist()]
+                    volumes = [float(x) for x in df['Volume'].tolist()] if 'Volume' in df.columns else None
+                    asset = {'source': 'yahoo'}
+                    market = key
 
         if not prices or len(prices) < 20:
             return jsonify({
                 'error': 'Insufficient live data for analysis',
-                'data_source': 'simulated',
+                'data_source': 'empty',
                 'validated': False,
             }), 400
 
-        sig = build_asset_signal(market, prices, volumes, indicators)
+        if data.get('prices'):
+            asset_source = data.get('data_source') or 'client'
+        else:
+            asset_source = 'live' if (asset.get('source') == 'binance') else 'delayed'
+        sig = build_asset_signal(market, prices, volumes, indicators, data_source=asset_source)
         return jsonify({
             'market': market,
             'timestamp': datetime.now().isoformat(),
-            'data_source': sig.get('data_source', 'live'),
+            'data_source': sig.get('data_source', asset_source),
             'validated': False,
             'action': sig['action'],
             'recommendation': sig['signal'],
@@ -575,9 +779,9 @@ def get_correlation_analysis():
             return jsonify({
                 'correlations': {},
                 'symbols': keys,
-                'data_source': bundle.get('data_source', 'simulated'),
+                'data_source': bundle.get('data_source', 'empty'),
                 'validated': False,
-                'message': 'Necesitamos al menos 2 series live con historial para correlacion real.',
+                'message': 'Necesitamos al menos 2 series con historial para correlacion real.',
                 'timestamp': datetime.now().isoformat(),
             }), 200
 
@@ -594,7 +798,7 @@ def get_correlation_analysis():
             'correlations': matrix,
             'symbols': keys,
             'method': 'pearson_closes',
-            'data_source': 'live',
+            'data_source': bundle.get('data_source', 'mixed'),
             'validated': False,
             'note': 'Correlacion de cierres recientes (no garantiza co-movimiento futuro).',
             'timestamp': datetime.now().isoformat(),
@@ -632,7 +836,7 @@ def get_trading_signals():
             'signals': friendly,
         }), 200
     except Exception as e:
-        return jsonify({'error': str(e), 'data_source': 'simulated'}), 500
+        return jsonify({'error': str(e), 'data_source': 'empty'}), 500
 
 
 @app.route('/api/performance/summary', methods=['GET'])
@@ -667,10 +871,15 @@ def get_signal_backtest():
         assets = bundle.get('assets') or {}
         # map aliases
         key = symbol
-        aliases = {'BTCUSD': 'BTC', 'ETHUSD': 'ETH', 'CL=F': 'WTI', 'USDOIL': 'WTI', 'DXY': 'DXY'}
+        aliases = {
+            'BTCUSD': 'BTC', 'ETHUSD': 'ETH', 'SOLUSD': 'SOL',
+            'CL=F': 'WTI', 'USDOIL': 'WTI', 'DXY': 'DXY',
+        }
         key = aliases.get(symbol, symbol)
         asset = assets.get(key)
         closes = (asset or {}).get('closes') or []
+        source = 'live'
+        periods_override = None
         if len(closes) < 40:
             # try longer yahoo/binance pull
             if key in ('WTI', 'BRENT', 'DXY'):
@@ -678,14 +887,22 @@ def get_signal_backtest():
                 df = market_fetcher.fetch_historical_data(ticker, period='6mo')
                 if df is not None and not df.empty:
                     closes = [float(x) for x in df['Close'].tolist()]
-            else:
+                    source = 'delayed'
+                    periods_override = 252
+            elif market_fetcher.resolve_binance_symbol(key) or market_fetcher.resolve_binance_symbol(symbol):
                 df = market_fetcher.fetch_binance_klines(key, interval='1h', limit=500)
                 if df is not None and not df.empty:
                     closes = [float(x) for x in df['Close'].tolist()]
+            else:
+                df = market_fetcher.fetch_historical_data(symbol, period='2y', interval='1d')
+                if df is not None and not df.empty:
+                    closes = [float(x) for x in df['Close'].tolist()]
+                    source = 'delayed'
+                    periods_override = 252
         cost_bps = float(request.args.get('cost_bps') or 10)
         slippage_bps = float(request.args.get('slippage_bps') or 5)
         risk_free_rate = float(request.args.get('risk_free_rate') or 0.04)
-        periods_per_year = float(request.args.get('periods_per_year') or 8760)
+        periods_per_year = float(periods_override or request.args.get('periods_per_year') or 8760)
         result = walk_forward(
             closes,
             indicators,
@@ -696,7 +913,10 @@ def get_signal_backtest():
             periods_per_year=max(1.0, periods_per_year),
         )
         result['symbol'] = key
-        result['data_source'] = 'live' if closes else 'simulated'
+        result['data_source'] = source if closes else 'empty'
+        if source == 'delayed':
+            result['feed'] = 'DELAYED'
+            result['note'] = (result.get('note') or '') + ' Serie Yahoo delayed, no el tape LIVE de Binance.'
         result['timestamp'] = datetime.now().isoformat()
         return jsonify(result), 200
     except Exception as e:
@@ -707,8 +927,9 @@ def get_signal_backtest():
 
 if __name__ == '__main__':
     print("🚀 QuantBoard desk backend starting...")
-    print("📡 Backend running on http://localhost:5001")
-    print("💡 Live market: Yahoo (WTI/Brent/DXY) + Binance public REST; sim fallback.")
+    print("💡 Market feeds: Binance LIVE crypto + Yahoo DELAYED WTI/Brent/DXY. No synthetic fallback.")
     start_market_updates()
 
-    socketio.run(app, host='0.0.0.0', port=5001, debug=False, allow_unsafe_werkzeug=True)
+    port = int(os.environ.get('PORT', '5001'))
+    print(f"📡 Backend running on http://localhost:{port}")
+    socketio.run(app, host='0.0.0.0', port=port, debug=False, allow_unsafe_werkzeug=True)

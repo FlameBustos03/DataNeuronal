@@ -16,6 +16,7 @@ const BINANCE_WS_HOSTS = [
   'wss://stream.binance.com:9443',
   'wss://data-stream.binance.vision',
 ];
+const API = process.env.REACT_APP_API_URL || 'http://localhost:5001/api';
 
 export const BINANCE_MAP = {
   BTCUSD: 'BTCUSDT',
@@ -127,11 +128,60 @@ export function useLiveCandles(symbol, interval = '1m', limit = 120) {
     setError(null);
 
     if (!pair) {
-      setStatus('synthetic');
-      setFeedQuality(FeedStatus.SIMULATED);
-      setCandles([]);
-      setError(null);
-      return undefined;
+      const cached = candleCache.get(cacheKey);
+      if (cached?.length) {
+        setCandles(cached);
+        setStatus('delayed');
+        setFeedQuality(FeedStatus.DELAYED);
+      } else {
+        setCandles([]);
+        setStatus('connecting');
+        setFeedQuality(FeedStatus.DELAYED);
+      }
+
+      const loadDelayed = () => {
+        fetch(`${API}/market/candles?symbol=${encodeURIComponent(symbol)}&interval=${encodeURIComponent(interval)}&limit=${limit}`, {
+          signal: abort.signal,
+        })
+          .then((response) => {
+            if (!response.ok) throw new Error(`Backend ${response.status}`);
+            return response.json();
+          })
+          .then((body) => {
+            if (cancelled) return;
+            const rows = Array.isArray(body?.candles) ? body.candles : [];
+            if (!rows.length) {
+              setCandles([]);
+              setStatus('error');
+              setFeedQuality(FeedStatus.OFFLINE);
+              setError('Yahoo no devolvió velas delayed. No se inventa un chart.');
+              return;
+            }
+            candleCache.set(cacheKey, rows);
+            setCandles(rows);
+            setStatus('delayed');
+            setFeedQuality(FeedStatus.DELAYED);
+            setLastUpdate(Date.now());
+            setError(null);
+          })
+          .catch((err) => {
+            if (cancelled || err?.name === 'AbortError') return;
+            if (!candleCache.get(cacheKey)?.length) {
+              setCandles([]);
+              setStatus('error');
+              setFeedQuality(FeedStatus.OFFLINE);
+              setError('Velas delayed no disponibles. No se inventa un chart.');
+            }
+          });
+      };
+
+      loadDelayed();
+      const poll = setInterval(loadDelayed, 60_000);
+      return () => {
+        cancelled = true;
+        abort.abort();
+        clearInterval(poll);
+      };
     }
 
     // Stale-while-revalidate: keep last good candles visible
@@ -261,7 +311,8 @@ export function useLiveCandles(symbol, interval = '1m', limit = 120) {
   const loadOlder = useCallback(async () => {
     const pair = BINANCE_MAP[symbol];
     const first = candlesRef.current[0];
-    if (!pair || !first || olderLock.current) return false;
+    if (!symbol || !first || olderLock.current) return false;
+    if (!pair) return false;
     olderLock.current = true;
     try {
       const { data } = await reliableGet(
@@ -309,7 +360,7 @@ export function useLiveTickers(symbols) {
   useEffect(() => {
     const live = key ? key.split(',') : [];
     if (!live.length) {
-      setStatus('synthetic');
+      setStatus('idle');
       return undefined;
     }
 
@@ -389,6 +440,31 @@ export function useLiveTickers(symbols) {
           ws.close();
         }
       } catch { /* noop */ }
+    };
+  }, [key, retryToken]);
+
+  // miniTicker only prints when a pair trades. Seed quiet LIVE names from the
+  // 24h REST snapshot so the watchlist does not stay blank.
+  useEffect(() => {
+    const live = key ? key.split(',') : [];
+    if (!live.length) return undefined;
+    let cancelled = false;
+    const abort = new AbortController();
+    fetch24hStats(live, { signal: abort.signal })
+      .then((rows) => {
+        if (cancelled) return;
+        setTickers((prev) => {
+          const next = { ...prev };
+          Object.keys(rows).forEach((symbol) => {
+            if (!next[symbol]?.price) next[symbol] = rows[symbol];
+          });
+          return next;
+        });
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+      abort.abort();
     };
   }, [key, retryToken]);
 

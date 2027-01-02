@@ -6,6 +6,8 @@
  * Candle shape: { x: timestamp, y: [o,h,l,c], v?: volume }
  */
 
+import { formatDeskPrice } from './formatPrice';
+
 const FIB_RETRACE = [0, 0.236, 0.382, 0.5, 0.618, 0.786, 1];
 const FIB_EXT = [1.272, 1.618, 2.618];
 
@@ -281,7 +283,7 @@ export function calcDynamicSR(candles) {
     id: 'dynamic_sr',
     bias,
     label: 'Dynamic S/R',
-    summary: d20 ? `EMA20 ${d20.toFixed(2)} · EMA50 ${d50?.toFixed(2) ?? '—'}` : 'Need more bars',
+    summary: d20 ? `EMA20 ${formatDeskPrice(d20)} · EMA50 ${d50 != null ? formatDeskPrice(d50) : '—'}` : 'Need more bars',
     tip: 'Moving structure — dynamic floors/ceilings follow price.',
     ema20: d20,
     ema50: d50,
@@ -578,7 +580,7 @@ export function calcRenko(candles, brickPct = 0.004) {
     id: 'renko',
     bias: last?.dir === 1 ? 'bullish' : last?.dir === -1 ? 'bearish' : 'neutral',
     label: 'Renko',
-    summary: last ? `Last brick ${last.dir > 0 ? '▲' : '▼'} · size ~${brickSize.toFixed(2)}` : 'Building bricks…',
+    summary: last ? `Last brick ${last.dir > 0 ? '▲' : '▼'} · size ~${formatDeskPrice(brickSize)}` : 'Building bricks…',
     tip: 'Noise filtered — direction changes only on brick flips.',
     bricks: bricks.slice(-40),
     brickSize,
@@ -793,7 +795,7 @@ export function calcHarmonic(candles) {
     id: 'harmonic',
     bias: pattern ? (bullish ? 'bullish' : 'bearish') : 'neutral',
     label: 'Harmonic Patterns',
-    summary: pattern ? `${pattern} · AB ${ab.toFixed(2)} AD ${ad.toFixed(2)}` : 'No clean XABCD match',
+    summary: pattern ? `${pattern} · AB ${formatDeskPrice(ab)} AD ${formatDeskPrice(ad)}` : 'No clean XABCD match',
     tip: 'Ratio zones approximate — confirm with structure.',
     pattern,
     model: 'Ratio matching on last 5 swings (tolerance bands).',
