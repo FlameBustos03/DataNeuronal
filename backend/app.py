@@ -27,6 +27,8 @@ from analysis.backtest import walk_forward
 from models.prediction_model import PredictionModel
 from api.neural_tree import NeuralTreeAnalyzer
 from fear.api import register_fear
+from security_config import load_secret_key
+from finnhub_proxy import finnhub_bp
 
 _DEFAULT_CORS_ORIGINS = (
     'http://localhost:3000',
@@ -47,7 +49,7 @@ ALLOWED_ORIGINS = _parse_cors_origins(os.environ.get('CORS_ALLOWED_ORIGINS'))
 
 # Initialize Flask app
 app = Flask(__name__)
-app.config['SECRET_KEY'] = os.environ.get('SECRET_KEY', 'dev-secret-key-change-in-production')
+app.config['SECRET_KEY'] = load_secret_key()
 # /api/fear/* is excluded: the fear blueprint sets its own CORS headers from
 # FEAR_CORS_ORIGINS (backend/fear/security.py). Letting Flask-CORS also run there
 # would grant origins listed only in CORS_ALLOWED_ORIGINS (union of both lists).
@@ -58,6 +60,7 @@ CORS(
 )
 socketio = SocketIO(app, cors_allowed_origins=ALLOWED_ORIGINS, async_mode='threading')
 register_fear(app)  # DN-17 fear map: /api/fear/*
+app.register_blueprint(finnhub_bp)
 
 # Initialize components
 market_fetcher = MarketDataFetcher()

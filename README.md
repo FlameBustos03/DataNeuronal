@@ -135,6 +135,22 @@ A live GKG pull ingests both the English (`lastupdate.txt`) and GDELT Translingu
 
 Live smoke run on 2027-01-01: ingested `https://data.gdeltproject.org/gdeltv2/20270101030000.gkg.csv.zip` (603 metadata rows; a second pass inserted 0). `GET /api/fear/world`, `/api/fear/country/MX` and `/api/fear/topics?iso=US` returned `label=CONTEXT` with `as_of` and `freshness_s`. US had 253 documents and Mexico 18 in that 15-minute file. `fear_index` stayed null and `low_confidence=true` because a z-score needs at least three prior days of the same country. That is expected on a first pull.
 
+## Evaluation harness (DN-09)
+
+`backend/eval/` provides a reproducible expanding-window walk-forward harness built on the point-in-time SQLite store (`backend/data/store/pit.py`):
+
+- **Point-in-time leakage guard** (`eval.leakage.assert_no_future_leakage`): mutates and injects sentinel rows with `first_seen_at > decision_at` in a shadow copy of the store and raises `LookaheadLeakageError` if any feature changes.
+- **Metrics** (`eval.metrics`): QLIKE and MSE for positive volatility forecasts, Brier score and equal-width calibration curve (ECE) for probabilities, and the Diebold-Mariano test with Bartlett (Newey-West) long-run variance and Harvey-Leybourne-Newbold finite-sample adjustment.
+- **Baseline comparison** (`eval.walk_forward.run_walk_forward`): compares a baseline without social data against a social-augmented model using strictly expanding windows and a fixed random seed.
+
+```bash
+# Run the DN-09 test suite
+pytest backend/tests/test_eval_harness.py
+
+# Run the reproducible synthetic-data example and write a JSON report
+PYTHONPATH=backend python -m eval --output /tmp/dn09_report.json --seed 42 --days 90 --min-train 30 --horizon 1
+```
+
 ## Important honesty labels
 
 - **Simulación** paper ticket — fills at live prices, P&L in `localStorage` (`qnv_paper_v1`)
@@ -153,3 +169,34 @@ Local tag before auto-improve work: `git checkout pre-autoimprove` (or reset to 
 ## License / use
 
 Personal / educational desk. No paid APIs, no order routing, no custody.
+
+## Secret scanning
+
+Pre-commit scans staged changes with Gitleaks and rejects tracked environment files. The GitHub Actions workflow is still pending.
+To enable the same checks before each local commit, install [pre-commit](https://pre-commit.com/) and run:
+
+```bash
+pre-commit install
+pre-commit run --all-files
+```
+
+The official Gitleaks hook requires Go. If Gitleaks 8.30.1 is already installed,
+you can change the hook `id` in `.pre-commit-config.yaml` to `gitleaks-system`.
+
+## Backend secrets
+
+The backend reads secrets from the process environment and does not load `.env` automatically.
+Before starting it, generate and export a key:
+
+```bash
+export SECRET_KEY="$(python3 -c 'import secrets; print(secrets.token_hex(32))')"
+```
+
+In production, store a stable random key in the hosting environment's secret settings.
+Startup fails if `SECRET_KEY` is missing, empty, or a known placeholder.
+For local development only, `FLASK_ENV=development` allows a random key per process;
+`./dev.sh` selects development mode when no environment mode is set.
+
+Optional Finnhub access is configured with `FINNHUB_API_KEY` in the backend environment.
+Remove the old `REACT_APP_FINNHUB_KEY` and `VITE_FINNHUB_KEY` variables.
+The frontend calls `/api/finnhub/*`, which exposes only quotes and the economic and earnings calendars.

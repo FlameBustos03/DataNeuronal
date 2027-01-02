@@ -51,7 +51,6 @@ export default defineConfig(({ mode }) => {
       'process.env.NODE_ENV': JSON.stringify(mode === 'production' ? 'production' : 'development'),
       'process.env.REACT_APP_API_URL': JSON.stringify(pick('REACT_APP_API_URL', 'VITE_API_URL')),
       'process.env.REACT_APP_SOCKET_URL': JSON.stringify(pick('REACT_APP_SOCKET_URL', 'VITE_SOCKET_URL')),
-      'process.env.REACT_APP_FINNHUB_KEY': JSON.stringify(pick('REACT_APP_FINNHUB_KEY', 'VITE_FINNHUB_KEY')),
       'process.env.REACT_APP_LIVEKIT_URL': JSON.stringify(pick('REACT_APP_LIVEKIT_URL', 'VITE_LIVEKIT_URL')),
       'process.env.REACT_APP_STREAM_MODE': JSON.stringify(pick('REACT_APP_STREAM_MODE', 'VITE_STREAM_MODE')),
     },

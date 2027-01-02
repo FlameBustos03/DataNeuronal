@@ -1,3 +1,5 @@
+import { useEffect, useState } from 'react';
+
 /**
  * Provider policy for QuantBoard.
  *
@@ -5,19 +7,62 @@
  * - Binance public REST/WS: KEEP. No key, real klines + L2, multi-host fallback.
  *   Polygon / Twelve Data / Finnhub do not beat this for crypto tape.
  * - Equities/ETFs: no free L2 tape that is clearly superior. Optional Finnhub
- *   quotes (DELAYED badge) when REACT_APP_FINNHUB_KEY is set. Never labeled LIVE.
+ *   quotes (DELAYED badge) when the backend has FINNHUB_API_KEY set. Never labeled LIVE.
  * - News: KEEP backend RSS (Cointelegraph, Decrypt, CoinDesk, BBC Business, CNBC). No NewsAPI key.
  * - Stream: KEEP DEMO LIVE until LiveKit/Mux/IVS is wired.
  */
 
-export function finnhubKey() {
-  const k = String(process.env.REACT_APP_FINNHUB_KEY || '').trim();
-  if (!k || k === 'your_finnhub_key') return '';
-  return k;
-}
+const API = process.env.REACT_APP_API_URL || 'http://localhost:5001/api';
+const listeners = new Set();
+let available = false;
+let statusPromise = null;
 
 export function hasFinnhub() {
-  return Boolean(finnhubKey());
+  return available;
+}
+
+export function finnhubUrl(endpoint, params = {}) {
+  const query = new URLSearchParams(params).toString();
+  return API + '/finnhub/' + endpoint + (query ? '?' + query : '');
+}
+
+export function loadFinnhubStatus() {
+  if (!statusPromise) {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 8000);
+    statusPromise = Promise.resolve()
+      .then(() => fetch(API + '/finnhub/status', { signal: ctrl.signal }))
+      .then((res) => {
+        if (!res.ok) throw new Error('Finnhub status unavailable');
+        return res.json();
+      })
+      .then((data) => {
+        available = data?.enabled === true;
+        return available;
+      })
+      .catch(() => {
+        available = false;
+        statusPromise = null;
+        return false;
+      })
+      .finally(() => {
+        clearTimeout(timer);
+        listeners.forEach((listener) => listener(available));
+      });
+  }
+  return statusPromise;
+}
+
+export function useFinnhubAvailable() {
+  const [enabled, setEnabled] = useState(available);
+  useEffect(() => {
+    listeners.add(setEnabled);
+    loadFinnhubStatus().then(setEnabled);
+    return () => {
+      listeners.delete(setEnabled);
+    };
+  }, []);
+  return enabled;
 }
 
 export const PROVIDERS = [
@@ -34,7 +79,7 @@ export const PROVIDERS = [
     id: 'finnhub',
     label: 'Finnhub quotes',
     role: 'ETF / equity last + calendar (optional)',
-    auth: 'REACT_APP_FINNHUB_KEY',
+    auth: 'FINNHUB_API_KEY (backend)',
     badge: 'DELAYED',
     decision: 'OVERLAY',
     why: 'Free ~60/min. No sustituye Binance. Solo quotes, nunca L2.',

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { reliableGet, FeedStatus } from '../utils/reliableClient';
-import { finnhubKey, hasFinnhub } from '../utils/providers';
+import { finnhubUrl, loadFinnhubStatus } from '../utils/providers';
 import { isLiveSymbol } from './useLiveMarket';
 
 const API = process.env.REACT_APP_API_URL || 'http://localhost:5001/api';
@@ -97,14 +97,13 @@ export function useReferenceQuotes(symbols = [], { intervalMs = 60_000, limit = 
       }
 
       // Optional Finnhub fill for any still-missing symbols (requires key)
-      if (hasFinnhub()) {
-        const missing = syms.filter((s) => !next[s]);
-        const token = finnhubKey();
+      const missing = syms.filter((s) => !next[s]);
+      if (missing.length && await loadFinnhubStatus() && !cancelled) {
         await Promise.all(
           missing.slice(0, 12).map(async (symbol) => {
             try {
               const { data } = await reliableGet(
-                `https://finnhub.io/api/v1/quote?symbol=${encodeURIComponent(symbol)}&token=${encodeURIComponent(token)}`,
+                finnhubUrl('quote', { symbol }),
                 {
                   cacheKey: `finnhub:quote:${symbol}`,
                   ttlMs: 25_000,
