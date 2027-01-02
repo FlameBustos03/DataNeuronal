@@ -17,6 +17,7 @@ import {
 import NewsSection from '../Explore/NewsSection';
 import CalendarHub from './CalendarHub';
 import DailyBrief from './DailyBrief';
+import WorldFearPanel, { WorldFearIcon } from './WorldFear';
 import { fetchFinnhubCalendar } from '../../utils/calendarFeed';
 import {
   SentimentRadar,
@@ -45,6 +46,7 @@ const TABS = [
   { id: 'news', label: 'News Pulse', icon: Newspaper, blurb: 'Wire con portadas e impacto' },
   { id: 'catalysts', label: 'Calendar + Earnings', icon: CalendarClock, blurb: 'CPI, FOMC, NFP, earnings' },
   { id: 'sentiment', label: 'Sentiment Radar', icon: Gauge, blurb: 'Proxy propio de miedo/codicia' },
+  { id: 'world-fear', label: 'World Fear', icon: WorldFearIcon, blurb: 'Índice diario de miedo por país y tema (DAILY / CONTEXT)' },
   { id: 'flow', label: 'Flow Brief', icon: Flame, blurb: 'Líderes, rezagados y volumen' },
   { id: 'narratives', label: 'Narrative Tracker', icon: Layers, blurb: 'Qué tema paga hoy' },
   { id: 'digest', label: 'Signal Digest', icon: Sparkles, blurb: 'Señales del desk del día' },
@@ -170,6 +172,7 @@ export default function IntelHub({
           )}
           {tab === 'catalysts' && <CalendarHub onPickSymbol={pick} onOpenChart={onOpenChart} />}
           {tab === 'sentiment' && <SentimentRadar stats={stats} regime={regime} />}
+          {tab === 'world-fear' && <WorldFearPanel />}
           {tab === 'flow' && <FlowBrief stats={stats} onPickSymbol={pick} />}
           {tab === 'narratives' && <NarrativeTracker stats={stats} onPickSymbol={pick} />}
           {tab === 'digest' && (
