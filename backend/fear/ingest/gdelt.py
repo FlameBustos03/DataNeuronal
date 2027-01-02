@@ -22,6 +22,7 @@ from fear.catalog import fips_to_iso, tld_to_iso
 from fear.ingest.http_safe import FetchError, SafeFetcher
 
 LASTUPDATE_URL = "https://data.gdeltproject.org/gdeltv2/lastupdate.txt"
+LASTUPDATE_TRANSLATION_URL = "https://data.gdeltproject.org/gdeltv2/lastupdate-translation.txt"
 DOC_URL = "https://api.gdeltproject.org/api/v2/doc/doc"
 SOURCE_NAME = "gdelt_gkg"
 MAX_UNCOMPRESSED = 80 * 1024 * 1024
@@ -42,6 +43,41 @@ LANG3 = {
     "nld": "nl",
     "dut": "nl",
     "hin": "hi",
+    "rus": "ru",
+    "ara": "ar",
+    "kor": "ko",
+    "tur": "tr",
+    "pol": "pl",
+    "ukr": "uk",
+    "swe": "sv",
+    "nor": "no",
+    "dan": "da",
+    "fin": "fi",
+    "ces": "cs",
+    "cze": "cs",
+    "ell": "el",
+    "gre": "el",
+    "heb": "he",
+    "ind": "id",
+    "vie": "vi",
+    "tha": "th",
+    "ron": "ro",
+    "rum": "ro",
+    "hun": "hu",
+    "fas": "fa",
+    "per": "fa",
+    "cat": "ca",
+    "msa": "ms",
+    "may": "ms",
+    "bul": "bg",
+    "hrv": "hr",
+    "srp": "sr",
+    "slk": "sk",
+    "slo": "sk",
+    "slv": "sl",
+    "lit": "lt",
+    "lav": "lv",
+    "est": "et",
 }
 
 
@@ -229,12 +265,17 @@ class GdeltClient:
     def __init__(self, fetcher: Optional[SafeFetcher] = None):
         self.fetcher = fetcher or SafeFetcher()
 
-    def latest_gkg_url(self) -> str:
-        raw = self.fetcher.get(LASTUPDATE_URL).decode("utf-8", errors="replace")
+    def latest_gkg_url(self, translation: bool = False) -> str:
+        manifest_url = LASTUPDATE_TRANSLATION_URL if translation else LASTUPDATE_URL
+        raw = self.fetcher.get(manifest_url).decode("utf-8", errors="replace")
         return parse_lastupdate(raw)["gkg"]
 
-    def fetch_gkg_zip(self, url: Optional[str] = None) -> Tuple[str, bytes]:
-        target = https_gdelt_url(url or self.latest_gkg_url())
+    def fetch_gkg_zip(
+        self,
+        url: Optional[str] = None,
+        translation: bool = False,
+    ) -> Tuple[str, bytes]:
+        target = https_gdelt_url(url or self.latest_gkg_url(translation=translation))
         return target, self.fetcher.get(target)
 
     def fetch_doc_artlist(
@@ -277,16 +318,39 @@ class GdeltClient:
         return {"articles": articles}
 
 
-def ingest_latest(store: Optional[PointInTimeStore] = None, client: Optional[GdeltClient] = None) -> Dict[str, Any]:
+def ingest_latest(
+    store: Optional[PointInTimeStore] = None,
+    client: Optional[GdeltClient] = None,
+    include_translation: bool = True,
+) -> Dict[str, Any]:
     own_store = store is None
     store = store or PointInTimeStore(default_store_path())
     client = client or GdeltClient()
-    url, blob = client.fetch_gkg_zip()
-    stats = ingest_gkg_zip(store, blob)
-    stats["url"] = url
-    if own_store:
-        store.close()
-    return stats
+    seen = utc_now()
+    feed_flags = [("english", False)]
+    if include_translation:
+        feed_flags.append(("translation", True))
+    total = {"inserted": 0, "skipped": 0, "parsed": 0}
+    urls: List[str] = []
+    feeds: Dict[str, Dict[str, Any]] = {}
+    try:
+        for label, is_trans in feed_flags:
+            url, blob = client.fetch_gkg_zip(translation=is_trans)
+            feed_stats = ingest_gkg_zip(store, blob, first_seen_at=seen)
+            urls.append(url)
+            feeds[label] = {**feed_stats, "url": url}
+            total["inserted"] += feed_stats["inserted"]
+            total["skipped"] += feed_stats["skipped"]
+            total["parsed"] += feed_stats["parsed"]
+    finally:
+        if own_store:
+            store.close()
+    return {
+        **total,
+        "url": urls[0] if urls else None,
+        "urls": urls,
+        "feeds": feeds,
+    }
 
 
 if __name__ == "__main__":
