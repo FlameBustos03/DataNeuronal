@@ -222,7 +222,7 @@ def get_news():
     """Market news proxy: parses RSS feeds server-side (no CORS issues),
     extracts real cover images from media:content. Cached 5 minutes."""
     import urllib.request
-    import xml.etree.ElementTree as ET
+    from fear.ingest.xml_safe import parse_xml
     from email.utils import parsedate_to_datetime
 
     now = time.time()
@@ -241,7 +241,7 @@ def get_news():
                 allow_redirects=True,
             )
             resp.raise_for_status()
-            root = ET.fromstring(resp.content)
+            root = parse_xml(resp.content)
             for item in root.iter('item'):
                 title = item.findtext('title', '')
                 link = item.findtext('link', '')
@@ -682,10 +682,14 @@ def get_signal_backtest():
                 df = market_fetcher.fetch_binance_klines(key, interval='1h', limit=500)
                 if df is not None and not df.empty:
                     closes = [float(x) for x in df['Close'].tolist()]
-        cost_bps = float(request.args.get('cost_bps') or 10)
-        slippage_bps = float(request.args.get('slippage_bps') or 5)
-        risk_free_rate = float(request.args.get('risk_free_rate') or 0.04)
-        periods_per_year = float(request.args.get('periods_per_year') or 8760)
+        from input_validation import parse_finite_float
+        try:
+            cost_bps = parse_finite_float(request.args.get('cost_bps'), 10.0, min_val=0.0, max_val=10000.0, name='cost_bps')
+            slippage_bps = parse_finite_float(request.args.get('slippage_bps'), 5.0, min_val=0.0, max_val=10000.0, name='slippage_bps')
+            risk_free_rate = parse_finite_float(request.args.get('risk_free_rate'), 0.04, min_val=-1.0, max_val=1.0, name='risk_free_rate')
+            periods_per_year = parse_finite_float(request.args.get('periods_per_year'), 8760.0, min_val=1.0, max_val=1_000_000.0, name='periods_per_year')
+        except ValueError as ve:
+            return jsonify({'error': str(ve), 'validated': False}), 400
         result = walk_forward(
             closes,
             indicators,
