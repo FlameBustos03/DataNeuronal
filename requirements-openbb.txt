@@ -1,5 +1,5 @@
 # OpenBB 5 runs in its own virtualenv (Python >= 3.10).
-# Do not install this into the Flask venv: that environment stays on Python 3.9.
+# Do not install this into the Flask venv: the Flask backend uses Python 3.12 in a separate environment.
 # Apache-2.0. Pin the 5.x line.
 openbb>=5,<6
 # Known issue: transitive dependency pillow 13.0.0 (CVE-2026-137940) has no fixed

@@ -21,9 +21,18 @@ If Yahoo/Binance fail, the backend falls back to simulation and flags `data_sour
 
 ## Requirements
 
-- macOS/Linux with **Python 3.9+** (project venv is 3.9.6)
+- macOS/Linux with **Python 3.12** (supported and tested version)
 - **Node 18+** / npm
 - Existing `./venv` (or recreate from `requirements.txt`)
+
+Create the backend environment with Python 3.12 / Crea el entorno del backend con Python 3.12:
+
+```bash
+python3.12 -m venv venv
+source venv/bin/activate
+python -m pip install -r requirements.txt
+```
+
 
 ## Quick start (two terminals)
 
