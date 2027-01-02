@@ -57,10 +57,8 @@ def _parse_date(value: Optional[str], default: Optional[str] = None) -> str:
 
 
 def _parse_as_of(value: Optional[str], date_str: str) -> str:
-    day_end = f"{date_str}T23:59:59Z"
     if not value:
-        now = utc_now()
-        return now if now < day_end else day_end
+        return utc_now()
     if DATE_RE.match(value):
         return f"{value}T23:59:59Z"
     try:
@@ -98,7 +96,15 @@ def _latest_date(store: PointInTimeStore, as_of: str) -> Optional[str]:
 def _ensure_index(store: PointInTimeStore, date_str: str, as_of: str) -> None:
     existing = store.fear_daily_as_of(as_of, date_from=date_str, date_to=date_str)
     if existing:
-        return
+        stored_first_seen = max(row["first_seen_at"] for row in existing)
+        stored_ingested = max(row["ingested_at"] for row in existing)
+        latest_raw = store.latest_raw_first_seen(as_of)
+        latest_ingested = store.latest_raw_ingested_at(as_of)
+        if not latest_raw or (
+            latest_raw <= stored_first_seen
+            and (not latest_ingested or latest_ingested <= stored_ingested)
+        ):
+            return
     rows = compute_index_for_date(store, date_str, as_of=as_of)
     persist_index(store, rows)
 
@@ -177,7 +183,8 @@ def fear_world():
         ]
         rows.sort(key=lambda r: r["iso"])
         page = rows[offset : offset + limit]
-        captured = store.latest_raw_first_seen(as_of) or as_of
+        used_as_of = max((row["first_seen_at"] for row in rows), default=as_of)
+        captured = store.latest_raw_first_seen(used_as_of) or used_as_of
         payload = {
             "date": date_str,
             "topic": topic,
@@ -186,7 +193,7 @@ def fear_world():
             "offset": offset,
             "countries": [_row_payload(row, catalog) for row in page],
         }
-        return jsonify(_envelope(payload, as_of=as_of, captured_at=captured)), 200
+        return jsonify(_envelope(payload, as_of=used_as_of, captured_at=captured)), 200
     except ValueError:
         return generic_error("invalid request", 400)
 
@@ -221,7 +228,8 @@ def fear_country(iso: str):
             as_of, iso=iso, topic=topic, date_from=date_from, date_to=date_to
         )
         page = rows[offset : offset + limit]
-        captured = store.latest_raw_first_seen(as_of) or as_of
+        used_as_of = max((row["first_seen_at"] for row in rows), default=as_of)
+        captured = store.latest_raw_first_seen(used_as_of) or used_as_of
         meta = catalog["countries"].get(iso) or catalog.get("regions", {}).get(iso) or {}
         payload = {
             "iso": iso,
@@ -234,7 +242,7 @@ def fear_country(iso: str):
             "offset": offset,
             "series": [_row_payload(row, catalog) for row in page],
         }
-        return jsonify(_envelope(payload, as_of=as_of, captured_at=captured)), 200
+        return jsonify(_envelope(payload, as_of=used_as_of, captured_at=captured)), 200
     except ValueError:
         return generic_error("invalid request", 400)
 
@@ -259,7 +267,8 @@ def fear_topics():
         ]
         rows.sort(key=lambda r: r["topic"])
         page = rows[offset : offset + limit]
-        captured = store.latest_raw_first_seen(as_of) or as_of
+        used_as_of = max((row["first_seen_at"] for row in rows), default=as_of)
+        captured = store.latest_raw_first_seen(used_as_of) or used_as_of
         payload = {
             "iso": iso,
             "date": date_str,
@@ -278,7 +287,7 @@ def fear_topics():
                 for row in page
             ],
         }
-        return jsonify(_envelope(payload, as_of=as_of, captured_at=captured)), 200
+        return jsonify(_envelope(payload, as_of=used_as_of, captured_at=captured)), 200
     except ValueError:
         return generic_error("invalid request", 400)
 

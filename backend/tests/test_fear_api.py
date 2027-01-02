@@ -105,3 +105,55 @@ def test_rate_limit(client, monkeypatch):
 
 def test_no_write_methods(client):
     assert client.post("/api/fear/world").status_code in {405, 429}
+
+
+def test_world_endpoint_recomputes_when_newer_raw_items_arrive(tmp_path, monkeypatch):
+    store_path = tmp_path / "stale.sqlite"
+    monkeypatch.setenv("FEAR_STORE_PATH", str(store_path))
+    reset_store_for_tests()
+    app = Flask(__name__)
+    app.config["TESTING"] = True
+    register_fear(app)
+    LIMITER._hits.clear()
+
+    with app.test_client() as test_client:
+        # First query before any news is ingested
+        first = test_client.get("/api/fear/world?date=2026-12-31&as_of=2026-12-31T10:00:00Z")
+        assert first.status_code == 200
+        first_payload = first.get_json()
+        assert all(row["n_docs"] == 0 for row in first_payload["countries"])
+        assert first_payload["as_of"] == "2026-12-31T10:00:00Z"
+
+        # Ingest fixture items with a later first_seen_at
+        store = PointInTimeStore(store_path)
+        ingest_gkg_text(
+            store,
+            FIXTURE.read_text(encoding="utf-8"),
+            first_seen_at="2026-12-31T12:00:00Z",
+            ingested_at="2026-12-31T12:00:00Z",
+        )
+        store.close()
+
+        # Second query at a later as_of must recompute and reflect the new items
+        second = test_client.get("/api/fear/world?date=2026-12-31&as_of=2026-12-31T13:00:00Z")
+        assert second.status_code == 200
+        second_payload = second.get_json()
+        assert sum(row["n_docs"] for row in second_payload["countries"]) > 0
+        assert second_payload["as_of"] == "2026-12-31T13:00:00Z"
+        assert second_payload["captured_at"] == "2026-12-31T12:00:00Z"
+
+        # Earlier vintage must still be preserved (point-in-time history intact)
+        replay = test_client.get("/api/fear/world?date=2026-12-31&as_of=2026-12-31T10:00:00Z")
+        assert replay.status_code == 200
+        replay_payload = replay.get_json()
+        assert all(row["n_docs"] == 0 for row in replay_payload["countries"])
+        assert replay_payload["as_of"] == "2026-12-31T10:00:00Z"
+
+        # Query at an even later as_of with no new items reuses cached vintage and reports its as_of
+        cached = test_client.get("/api/fear/world?date=2026-12-31&as_of=2026-12-31T14:00:00Z")
+        assert cached.status_code == 200
+        cached_payload = cached.get_json()
+        assert cached_payload["as_of"] == "2026-12-31T13:00:00Z"
+        assert cached_payload["captured_at"] == "2026-12-31T12:00:00Z"
+
+    reset_store_for_tests()

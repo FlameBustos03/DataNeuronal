@@ -108,3 +108,53 @@ def test_raw_item_insert_is_idempotent(tmp_path):
     assert first is True
     assert second is False
     assert len(store.raw_items_as_of("2027-01-02T00:00:00Z")) == 1
+
+
+def test_fear_daily_as_of_picks_latest_first_seen_not_highest_vintage(tmp_path):
+    store = PointInTimeStore(tmp_path / "pit.sqlite")
+    store.insert_fear_daily(
+        {
+            "as_of_date": "2026-12-31",
+            "iso": "US",
+            "topic": "ALL",
+            "fear_index": 1.2,
+            "n_docs": 10,
+            "neg_tone": 4.0,
+            "fear_share": 0.5,
+            "z_neg_tone": 1.0,
+            "z_fear_share": 1.4,
+            "label": "DAILY",
+            "low_confidence": False,
+            "first_seen_at": "2026-12-31T15:00:00Z",
+            "ingested_at": "2026-12-31T15:00:00Z",
+        }
+    )
+    # Later insert of an earlier historical replay gets vintage=2
+    store.insert_fear_daily(
+        {
+            "as_of_date": "2026-12-31",
+            "iso": "US",
+            "topic": "ALL",
+            "fear_index": 0.1,
+            "n_docs": 2,
+            "neg_tone": 1.0,
+            "fear_share": 0.1,
+            "z_neg_tone": 0.1,
+            "z_fear_share": 0.1,
+            "label": "CONTEXT",
+            "low_confidence": True,
+            "first_seen_at": "2026-12-31T10:00:00Z",
+            "ingested_at": "2026-12-31T16:00:00Z",
+        }
+    )
+
+    at_16 = store.fear_daily_as_of("2026-12-31T16:00:00Z", iso="US", topic="ALL")
+    assert len(at_16) == 1
+    assert at_16[0]["n_docs"] == 10
+    assert at_16[0]["first_seen_at"] == "2026-12-31T15:00:00Z"
+
+    at_12 = store.fear_daily_as_of("2026-12-31T12:00:00Z", iso="US", topic="ALL")
+    assert len(at_12) == 1
+    assert at_12[0]["n_docs"] == 2
+    assert at_12[0]["first_seen_at"] == "2026-12-31T10:00:00Z"
+    store.close()

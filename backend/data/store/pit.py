@@ -372,22 +372,22 @@ class PointInTimeStore:
             clauses.append("f.as_of_date <= ?")
             params.append(date_to)
         sql = f"""
-            SELECT f.*
-            FROM fear_daily f
-            JOIN (
-                SELECT as_of_date, iso, topic, MAX(vintage) AS vintage
-                FROM fear_daily
-                WHERE first_seen_at <= ?
-                GROUP BY as_of_date, iso, topic
-            ) latest
-              ON latest.as_of_date = f.as_of_date
-             AND latest.iso = f.iso
-             AND latest.topic = f.topic
-             AND latest.vintage = f.vintage
-            WHERE {" AND ".join(clauses)}
-            ORDER BY f.as_of_date, f.iso, f.topic
+            WITH ranked AS (
+                SELECT f.*,
+                       ROW_NUMBER() OVER (
+                           PARTITION BY f.as_of_date, f.iso, f.topic
+                           ORDER BY f.first_seen_at DESC, f.vintage DESC
+                       ) AS rn
+                FROM fear_daily f
+                WHERE {" AND ".join(clauses)}
+            )
+            SELECT id, as_of_date, iso, topic, fear_index, n_docs, neg_tone,
+                   fear_share, z_neg_tone, z_fear_share, label, low_confidence,
+                   first_seen_at, ingested_at, vintage
+            FROM ranked
+            WHERE rn = 1
+            ORDER BY as_of_date, iso, topic
         """
-        params = [to_utc_z(as_of)] + params
         rows = self._conn.execute(sql, params).fetchall()
         return [dict(row) for row in rows]
 
@@ -397,6 +397,16 @@ class PointInTimeStore:
         else:
             row = self._conn.execute(
                 "SELECT MAX(first_seen_at) AS ts FROM raw_items WHERE first_seen_at <= ?",
+                (to_utc_z(as_of),),
+            ).fetchone()
+        return row["ts"] if row and row["ts"] else None
+
+    def latest_raw_ingested_at(self, as_of: Optional[Ts] = None) -> Optional[str]:
+        if as_of is None:
+            row = self._conn.execute("SELECT MAX(ingested_at) AS ts FROM raw_items").fetchone()
+        else:
+            row = self._conn.execute(
+                "SELECT MAX(ingested_at) AS ts FROM raw_items WHERE first_seen_at <= ?",
                 (to_utc_z(as_of),),
             ).fetchone()
         return row["ts"] if row and row["ts"] else None
