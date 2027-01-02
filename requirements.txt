@@ -20,3 +20,10 @@ pytest==9.0.3
 # Fear intelligence slice (DN-03..DN-17). Exact pins; GDELT needs no API key.
 PyYAML==6.0.5
 defusedxml==0.7.1
+
+# VectorBT backtest panel (open-source vectorbt, not PRO).
+# 1.0.0 is the last line compatible with numpy 1.26.4 / pandas 2.2.3:
+# vectorbt >= 1.1 requires numpy >= 2.4 and pandas >= 3.
+# plotly is pinned < 6 because vectorbt 1.0 fails to import with plotly 7.
+vectorbt==1.0.0
+plotly==5.24.1

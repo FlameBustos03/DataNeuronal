@@ -13,6 +13,7 @@ import {
   Legend,
 } from 'recharts';
 import { RefreshCw } from 'lucide-react';
+import VbtBacktestPanel from './VbtBacktestPanel';
 import { formatBacktestPct as pct, toneOfReturn as toneOf } from '../../utils/backtestFormat';
 
 const API = process.env.REACT_APP_API_URL || 'http://localhost:5001/api';
@@ -186,6 +187,7 @@ export default function BacktestPanel({ symbol = 'BTCUSD' }) {
   const up = Number(data?.strategy_return) >= 0;
 
   return (
+    <>
     <Card aria-label="Signal backtest panel">
       <Head>
         <div>
@@ -386,5 +388,7 @@ export default function BacktestPanel({ symbol = 'BTCUSD' }) {
         </>
       )}
     </Card>
+      <VbtBacktestPanel symbol={symbol} />
+    </>
   );
 }

@@ -38,6 +38,7 @@ from data.panel_guard import (
 )
 from analysis.signals import build_asset_signal, build_signals_bundle, pearson_correlation
 from analysis.backtest import walk_forward
+from analysis import vbt_backtest
 from models.prediction_model import PredictionModel
 from api.neural_tree import NeuralTreeAnalyzer
 from fear.api import register_fear
@@ -256,6 +257,8 @@ def _log_internal_error(exc):
 
 refresh_limiter = RefreshLimiter(limit=20, window=60)
 assistant_limiter = RefreshLimiter(limit=60, window=60)
+# VectorBT backtests are CPU-heavy: stricter per-IP limit than the general API.
+vbt_limiter = RefreshLimiter(limit=30, window=60)
 # General per-IP limit for every /api request (all methods). Generous enough for
 # the desk UI, which polls a few endpoints every 30-60 s.
 api_limiter = RefreshLimiter(limit=300, window=60)
@@ -1061,6 +1064,55 @@ def get_signal_backtest():
     except Exception as e:
         return jsonify({'error': _log_internal_error(e), 'validated': False}), 500
 
+
+
+@app.errorhandler(vbt_backtest.ComputeBusy)
+def _vbt_busy(exc):
+    response = jsonify({'ok': False, 'error': 'Hay otro backtest en curso. Intenta de nuevo en unos segundos.'})
+    response.headers['Retry-After'] = str(exc.retry_after)
+    return response, 503
+
+
+_VBT_PERIOD_BARS = {'6mo': 183, '1y': 366, '2y': 731, '5y': 1000}
+
+
+def _vbt_load_closes(symbol, period, interval):
+    """Closed-bar closes for the VectorBT panel. Binance crypto is LIVE; everything else Yahoo DELAYED."""
+    pair = market_fetcher.resolve_binance_symbol(symbol)
+    if pair:
+        limit = _VBT_PERIOD_BARS[period] * (24 if interval == '1h' else 1)
+        df = market_fetcher.fetch_binance_klines(pair, interval=interval, limit=min(limit + 1, 1000))
+        return vbt_backtest.closed_bars(df), 'binance', 'LIVE', True
+    df = market_fetcher.fetch_historical_data(symbol, period=period, interval=interval)
+    return vbt_backtest.closed_bars(df), 'yahoo', 'DELAYED', False
+
+
+@app.route('/api/analysis/vbt-backtest', methods=['GET'])
+def get_vbt_backtest():
+    """VectorBT strategy backtest with a train/test split. Paper research only."""
+    try:
+        params = vbt_backtest.parse_params(vbt_backtest.collect_query(request.args))
+        vbt_limiter.check(request.remote_addr or 'unknown')
+        close, source, feed, crypto = _vbt_load_closes(params['symbol'], params['period'], params['interval'])
+        with vbt_backtest.compute_slot():
+            result = vbt_backtest.run_vbt_backtest(close, params, crypto=crypto)
+        result.update({
+            'ok': True,
+            'symbol': params['symbol'],
+            'strategy': params['strategy'],
+            'period': params['period'],
+            'interval': params['interval'],
+            'fees_pct': params['fees'],
+            'data_source': source if len(close) else 'empty',
+            'feed': feed,
+            'bars_closed': int(len(close)),
+            'timestamp': datetime.now().isoformat(),
+        })
+        return jsonify(result), 200
+    except (InvalidPanelInput, RefreshThrottled, UpstreamBusy, vbt_backtest.ComputeBusy):
+        raise
+    except Exception as e:
+        return jsonify({'ok': False, 'error': _log_internal_error(e), 'available': False}), 500
 
 # ==================== Main ====================
 
