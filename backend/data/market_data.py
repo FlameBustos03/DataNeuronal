@@ -17,6 +17,8 @@ import pandas as pd
 import requests
 import yfinance as yf
 
+from data.panel_guard import UpstreamBusy, upstream_slot
+
 warnings.filterwarnings("ignore")
 
 BINANCE_HOSTS = [
@@ -197,10 +199,15 @@ def select_yahoo_frame(df: pd.DataFrame, ticker: str) -> pd.DataFrame:
 
 def yahoo_download(tickers, **kwargs):
     with _YF_LOCK:
-        return yf.download(tickers, **kwargs)
+        with upstream_slot():
+            return yf.download(tickers, **kwargs)
 
 
 MARKET_CACHE_MAX_ENTRIES = 512
+# Failed lookups are remembered briefly so repeated requests for a symbol with
+# no data do not reach the upstream provider again.
+NEGATIVE_CACHE_TTL_S = 60.0
+NEGATIVE_CACHE_MAX_ENTRIES = 512
 _MARKET_CACHE_LOCK = threading.RLock()
 
 
@@ -219,6 +226,7 @@ class MarketDataFetcher:
         self.history_ttl_s = history_ttl_s
         self._binance_host_idx = 0
         self.last_errors: Dict[str, str] = {}
+        self._negative: Dict[str, float] = {}
 
     def _touch_cache(self, key: str):
         # Plain dicts keep insertion order; reinserting gives LRU order.
@@ -242,8 +250,35 @@ class MarketDataFetcher:
             self.cache[key] = (data, time.time())
             while len(self.cache) > MARKET_CACHE_MAX_ENTRIES:
                 self.cache.pop(next(iter(self.cache)))
-            for old in list(self.last_errors)[:-MARKET_CACHE_MAX_ENTRIES]:
-                del self.last_errors[old]
+
+    def _record_error(self, key: str, message: Any):
+        """Store a short error label for key, keeping last_errors bounded on every write."""
+        with _MARKET_CACHE_LOCK:
+            self.last_errors.pop(key, None)
+            self.last_errors[key] = str(message)[:200]
+            while len(self.last_errors) > MARKET_CACHE_MAX_ENTRIES:
+                self.last_errors.pop(next(iter(self.last_errors)))
+
+    def _mark_negative(self, key: str):
+        with _MARKET_CACHE_LOCK:
+            self._negative.pop(key, None)
+            self._negative[key] = time.time()
+            while len(self._negative) > NEGATIVE_CACHE_MAX_ENTRIES:
+                self._negative.pop(next(iter(self._negative)))
+
+    def _negative_hit(self, key: str) -> bool:
+        with _MARKET_CACHE_LOCK:
+            ts = self._negative.get(key)
+            if ts is None:
+                return False
+            if time.time() - ts < NEGATIVE_CACHE_TTL_S:
+                return True
+            del self._negative[key]
+            return False
+
+    def _clear_negative(self, key: str):
+        with _MARKET_CACHE_LOCK:
+            self._negative.pop(key, None)
 
     def _cache_get_stale(self, key: str):
         self._touch_cache(key)
@@ -265,6 +300,8 @@ class MarketDataFetcher:
         cached = self._cache_get(cache_key, self.history_ttl_s)
         if cached is not None:
             return cached
+        if self._negative_hit(cache_key):
+            return self._cache_get_stale(cache_key)
 
         try:
             print(f"📊 Yahoo fetch {yahoo} period={period} interval={interval}")
@@ -278,13 +315,17 @@ class MarketDataFetcher:
             )
             data = select_yahoo_frame(data, yahoo)
             if data is None or data.empty:
-                self.last_errors[cache_key] = "empty"
+                self._record_error(cache_key, "empty")
                 print(f"⚠️ No Yahoo data for {yahoo}")
                 fallback = None if _retried else YAHOO_PERIOD_FALLBACK.get(str(period))
                 if fallback:
-                    return self.fetch_historical_data(
+                    result = self.fetch_historical_data(
                         ticker, period=fallback, interval=interval, _retried=True
                     )
+                    if result is None or result.empty:
+                        self._mark_negative(cache_key)
+                    return result
+                self._mark_negative(cache_key)
                 return self._cache_get_stale(cache_key)
 
             required = ["Open", "High", "Low", "Close", "Volume"]
@@ -295,23 +336,34 @@ class MarketDataFetcher:
             if data.empty:
                 fallback = None if _retried else YAHOO_PERIOD_FALLBACK.get(str(period))
                 if fallback:
-                    return self.fetch_historical_data(
+                    result = self.fetch_historical_data(
                         ticker, period=fallback, interval=interval, _retried=True
                     )
+                    if result is None or result.empty:
+                        self._mark_negative(cache_key)
+                    return result
+                self._mark_negative(cache_key)
                 return self._cache_get_stale(cache_key)
 
             self._cache_set(cache_key, data)
+            self._clear_negative(cache_key)
             self.last_errors.pop(cache_key, None)
             print(f"✅ Yahoo {yahoo}: {len(data)} bars, last={float(data['Close'].iloc[-1]):.4f}")
             return data
+        except UpstreamBusy:
+            raise
         except Exception as e:
-            self.last_errors[cache_key] = str(e)
+            self._record_error(cache_key, "yahoo_error")
             print(f"❌ Yahoo error {yahoo}: {e}")
             fallback = None if _retried else YAHOO_PERIOD_FALLBACK.get(str(period))
             if fallback:
-                return self.fetch_historical_data(
+                result = self.fetch_historical_data(
                     ticker, period=fallback, interval=interval, _retried=True
                 )
+                if result is None or result.empty:
+                    self._mark_negative(cache_key)
+                return result
+            self._mark_negative(cache_key)
             return self._cache_get_stale(cache_key)
 
     def fetch_chart_candles(self, symbol: str, interval: str = "1d", limit: int = 120) -> Dict[str, Any]:
@@ -402,11 +454,14 @@ class MarketDataFetcher:
         hosts = BINANCE_HOSTS[self._binance_host_idx:] + BINANCE_HOSTS[:self._binance_host_idx]
         for host in hosts:
             try:
-                resp = requests.get(f"{host}{path}", params=params or {}, timeout=timeout)
+                with upstream_slot():
+                    resp = requests.get(f"{host}{path}", params=params or {}, timeout=timeout)
                 if resp.status_code == 200:
                     self._binance_host_idx = BINANCE_HOSTS.index(host)
                     return resp.json()
                 last_err = f"HTTP {resp.status_code}"
+            except UpstreamBusy:
+                raise
             except Exception as e:
                 last_err = str(e)
             self._binance_host_idx = (self._binance_host_idx + 1) % len(BINANCE_HOSTS)
@@ -423,6 +478,8 @@ class MarketDataFetcher:
         cached = self._cache_get(cache_key, self.binance_ttl_s)
         if cached is not None:
             return cached
+        if self._negative_hit(cache_key):
+            return self._cache_get_stale(cache_key)
 
         try:
             raw = self._binance_get(
@@ -430,6 +487,7 @@ class MarketDataFetcher:
                 params={"symbol": pair, "interval": interval, "limit": limit},
             )
             if not isinstance(raw, list) or not raw:
+                self._mark_negative(cache_key)
                 return self._cache_get_stale(cache_key)
             rows = []
             for k in raw:
@@ -445,10 +503,14 @@ class MarketDataFetcher:
                 )
             df = pd.DataFrame(rows).set_index("OpenTime")
             self._cache_set(cache_key, df)
+            self._clear_negative(cache_key)
             self.last_errors.pop(cache_key, None)
             return df
+        except UpstreamBusy:
+            raise
         except Exception as e:
-            self.last_errors[cache_key] = str(e)
+            self._record_error(cache_key, "binance_error")
+            self._mark_negative(cache_key)
             print(f"❌ Binance klines {pair}: {e}")
             return self._cache_get_stale(cache_key)
 
@@ -458,6 +520,8 @@ class MarketDataFetcher:
         cached = self._cache_get(cache_key, self.binance_ttl_s)
         if cached is not None:
             return cached
+        if self._negative_hit(cache_key):
+            return self._cache_get_stale(cache_key)
 
         try:
             raw = self._binance_get("/api/v3/ticker/24hr", params={"symbol": pair})
@@ -474,10 +538,14 @@ class MarketDataFetcher:
                 "timestamp": datetime.utcnow().isoformat() + "Z",
             }
             self._cache_set(cache_key, quote)
+            self._clear_negative(cache_key)
             self.last_errors.pop(cache_key, None)
             return quote
+        except UpstreamBusy:
+            raise
         except Exception as e:
-            self.last_errors[cache_key] = str(e)
+            self._record_error(cache_key, "binance_error")
+            self._mark_negative(cache_key)
             print(f"❌ Binance ticker {pair}: {e}")
             return self._cache_get_stale(cache_key)
 
@@ -502,9 +570,12 @@ class MarketDataFetcher:
                     bundle["assets"][key] = q
                     yahoo_any = True
                 else:
-                    bundle["errors"][key] = self.last_errors.get(f"yf_quote:{ticker}", "unavailable")
+                    bundle["errors"][key] = "unavailable"
+            except UpstreamBusy:
+                raise
             except Exception as e:
-                bundle["errors"][key] = str(e)
+                print(f"❌ Live bundle {key}: {e}")
+                bundle["errors"][key] = "unavailable"
 
         for key in ("BTC", "ETH", "DYDX", "SOL"):
             try:
@@ -521,9 +592,12 @@ class MarketDataFetcher:
                     binance_any = True
                 else:
                     pair = self.resolve_binance_symbol(key)
-                    bundle["errors"][key] = self.last_errors.get(f"bn_ticker:{pair}", "unavailable")
+                    bundle["errors"][key] = "unavailable"
+            except UpstreamBusy:
+                raise
             except Exception as e:
-                bundle["errors"][key] = str(e)
+                print(f"❌ Live bundle {key}: {e}")
+                bundle["errors"][key] = "unavailable"
 
         if yahoo_any and binance_any:
             bundle["data_source"] = "mixed"
@@ -563,6 +637,11 @@ class MarketDataFetcher:
         cached = self._cache_get(cache_key, self.yahoo_ttl_s)
         if cached is not None:
             return cached
+        if self._negative_hit(cache_key):
+            stale = self._cache_get_stale(cache_key)
+            if stale:
+                return stale
+            return {"quotes": {}, "data_source": "empty", "count": 0, "error": "empty"}
 
         # Map request symbol → yahoo ticker (identity for SPY/AAPL; remap for WTI etc.)
         req_to_yahoo = {s: self.resolve_yahoo_ticker(s) for s in cleaned}
@@ -581,6 +660,7 @@ class MarketDataFetcher:
                 progress=False,
             )
             if df is None or df.empty:
+                self._mark_negative(cache_key)
                 stale = self._cache_get_stale(cache_key)
                 if stale:
                     return stale
@@ -664,13 +744,16 @@ class MarketDataFetcher:
                 # clone under request symbol
                 quotes[req] = {**q, "symbol": req, "yahoo": y}
 
+        except UpstreamBusy:
+            raise
         except Exception as e:
-            self.last_errors[cache_key] = str(e)
+            self._record_error(cache_key, "yahoo_error")
+            self._mark_negative(cache_key)
             print(f"❌ Yahoo batch error: {e}")
             stale = self._cache_get_stale(cache_key)
             if stale:
                 return stale
-            return {"quotes": {}, "data_source": "error", "count": 0, "error": str(e)}
+            return {"quotes": {}, "data_source": "error", "count": 0, "error": "unavailable"}
 
         payload = {
             "quotes": quotes,
@@ -680,6 +763,10 @@ class MarketDataFetcher:
             "note": "EOD/delayed Yahoo via yfinance — not a live tick stream.",
         }
         self._cache_set(cache_key, payload)
+        if quotes:
+            self._clear_negative(cache_key)
+        else:
+            self._mark_negative(cache_key)
         return payload
 
     def fetch_multiple_assets(self, tickers, period="1y"):

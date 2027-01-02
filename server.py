@@ -80,7 +80,8 @@ class ProxyHandler(http.server.SimpleHTTPRequestHandler):
             self.send_header('Content-type', 'application/json')
             self.send_header('Access-Control-Allow-Origin', '*')
             self.end_headers()
-            error_response = json.dumps({'error': f'Backend connection failed: {str(e)}'})
+            print(f"Backend connection failed: {e}")
+            error_response = json.dumps({'error': 'Backend connection failed'})
             self.wfile.write(error_response.encode())
     
     def _serve_static(self):
@@ -104,7 +105,8 @@ class ProxyHandler(http.server.SimpleHTTPRequestHandler):
                 self.end_headers()
                 self.wfile.write(content)
             except Exception as e:
-                self._send_error(500, f"Error serving file: {str(e)}")
+                print(f"Error serving file: {e}")
+                self._send_error(500, "Error serving file")
         else:
             self._send_error(404, "File not found")
     

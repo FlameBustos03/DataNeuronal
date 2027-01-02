@@ -8,6 +8,8 @@ import os
 
 import requests
 
+from data.panel_guard import upstream_slot
+
 OPENBB_BASE = os.environ.get('OPENBB_API_URL', 'http://127.0.0.1:6900').rstrip('/')
 REQUEST_TIMEOUT = 40
 
@@ -25,11 +27,12 @@ def num(value):
 
 
 def read(path, params=None, timeout=None):
-    response = requests.get(
-        f'{OPENBB_BASE}{path}',
-        params=params or {},
-        timeout=timeout or REQUEST_TIMEOUT,
-    )
+    with upstream_slot():
+        response = requests.get(
+            f'{OPENBB_BASE}{path}',
+            params=params or {},
+            timeout=timeout or REQUEST_TIMEOUT,
+        )
     response.raise_for_status()
     body = response.json()
     if isinstance(body, dict) and 'results' in body:

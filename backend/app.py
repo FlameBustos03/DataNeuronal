@@ -31,7 +31,11 @@ from data.openbb_equity_options import build_equity_options_panel
 from data.quant_context import build_quant_panel
 from data.desk_assistant import answer_command
 from data.openbb_client import section_error
-from data.panel_guard import InvalidPanelInput, RefreshLimiter, RefreshThrottled, normalize_symbol, resolve_bind_host, sanitize_command
+from data.panel_guard import (
+    InvalidPanelInput, RefreshLimiter, RefreshThrottled, UpstreamBusy, normalize_int,
+    normalize_interval, normalize_period, normalize_symbol, normalize_symbol_list,
+    resolve_bind_host, sanitize_command,
+)
 from analysis.signals import build_asset_signal, build_signals_bundle, pearson_correlation
 from analysis.backtest import walk_forward
 from models.prediction_model import PredictionModel
@@ -241,8 +245,20 @@ def _safe_panel_error(exc):
     return section_error(exc)
 
 
+GENERIC_ERROR = 'No se pudo completar la solicitud.'
+
+
+def _log_internal_error(exc):
+    """Log the real exception server-side; clients only get a generic message."""
+    app.logger.error('Error en %s', request.path, exc_info=(type(exc), exc, exc.__traceback__))
+    return GENERIC_ERROR
+
+
 refresh_limiter = RefreshLimiter(limit=20, window=60)
 assistant_limiter = RefreshLimiter(limit=60, window=60)
+# General per-IP limit for every /api request (all methods). Generous enough for
+# the desk UI, which polls a few endpoints every 30-60 s.
+api_limiter = RefreshLimiter(limit=300, window=60)
 
 _CONTEXT_PATHS = {
     '/api/macro/panel', '/api/derivatives/panel', '/api/equities/panel',
@@ -256,6 +272,13 @@ def _invalid_panel_input(exc):
     return jsonify({'ok': False, 'orders': False, 'error': str(exc), 'text': str(exc)}), 400
 
 
+@app.errorhandler(UpstreamBusy)
+def _upstream_busy(exc):
+    response = jsonify({'ok': False, 'error': 'Servicio ocupado. Intenta de nuevo en unos segundos.', 'data_source': 'empty'})
+    response.headers['Retry-After'] = str(exc.retry_after)
+    return response, 503
+
+
 @app.errorhandler(RefreshThrottled)
 def _refresh_throttled(exc):
     response = jsonify({'ok': False, 'orders': False, 'error': str(exc), 'text': str(exc)})
@@ -265,7 +288,13 @@ def _refresh_throttled(exc):
 
 @app.before_request
 def _validate_context_request():
-    if request.method != 'GET' or request.path not in _CONTEXT_PATHS:
+    # Flask serves HEAD with the GET handlers, so every method except the CORS
+    # preflight goes through the same checks.
+    if request.method == 'OPTIONS':
+        return None
+    if request.path.startswith('/api/'):
+        api_limiter.check(request.remote_addr or 'unknown')
+    if request.path not in _CONTEXT_PATHS:
         return None
     for name in ('symbol', 'refresh', 'q'):
         if len(request.args.getlist(name)) > 1:
@@ -525,7 +554,7 @@ def get_news():
 def get_usd_oil_data():
     """Get USD/OIL market data with technical indicators"""
     try:
-        period = request.args.get('period', '1y')
+        period = normalize_period(request.args.get('period'), default='1y')
 
         df = market_fetcher.fetch_historical_data('CL=F', period)
         if df is None or df.empty:
@@ -534,32 +563,37 @@ def get_usd_oil_data():
 
         return jsonify(_market_payload_from_df(df, source='delayed', market='USD/OIL')), 200
 
+    except (InvalidPanelInput, RefreshThrottled, UpstreamBusy):
+        raise
     except Exception as e:
         print(f"Error fetching USD/OIL data: {str(e)}")
-        return jsonify({'error': str(e)}), 500
+        return jsonify({'error': _log_internal_error(e)}), 500
 
 
 @app.route('/api/market/usd-index', methods=['GET'])
 def get_usd_index_data():
     """USD index (DX-Y.NYB) via Yahoo Finance."""
     try:
-        period = request.args.get('period', '1y')
+        period = normalize_period(request.args.get('period'), default='1y')
         df = market_fetcher.fetch_historical_data('DX-Y.NYB', period)
         if df is None or df.empty:
             print('⚠️ Yahoo DXY unavailable — empty delayed payload, no synthetic series')
             return jsonify(_empty_market_payload('USD/INDEX', 'Yahoo DXY delayed no disponible')), 200
         return jsonify(_market_payload_from_df(df, source='delayed', market='USD/INDEX')), 200
+    except (InvalidPanelInput, RefreshThrottled, UpstreamBusy):
+        raise
     except Exception as e:
         print(f"Error fetching USD/INDEX: {e}")
-        return jsonify({'error': str(e)}), 500
+        return jsonify({'error': _log_internal_error(e)}), 500
 
 
 @app.route('/api/market/crypto/<symbol>', methods=['GET'])
 def get_crypto_market(symbol):
     """Crypto OHLCV from Binance public REST (no API key)."""
+    symbol = normalize_symbol(symbol, default=None)
+    interval = normalize_interval(request.args.get('interval'), default='1h')
+    limit = normalize_int(request.args.get('limit'), 120, 1, 1000, 'limit')
     try:
-        interval = request.args.get('interval', '1h')
-        limit = int(request.args.get('limit', 120))
         df = market_fetcher.fetch_binance_klines(symbol, interval=interval, limit=limit)
         source = 'live'
         if df is None or df.empty:
@@ -579,9 +613,11 @@ def get_crypto_market(symbol):
             payload['volume'] = ticker['volume']
             payload['change_pct'] = ticker.get('change_pct')
         return jsonify(payload), 200
+    except (InvalidPanelInput, RefreshThrottled, UpstreamBusy):
+        raise
     except Exception as e:
         print(f"Error fetching crypto {symbol}: {e}")
-        return jsonify({'error': str(e)}), 500
+        return jsonify({'error': _log_internal_error(e)}), 500
 
 
 
@@ -603,6 +639,8 @@ def get_market_candles():
         payload = market_fetcher.fetch_chart_candles(symbol, interval=interval, limit=limit)
         payload['timestamp'] = datetime.now().isoformat()
         return jsonify(payload), 200
+    except (InvalidPanelInput, RefreshThrottled, UpstreamBusy):
+        raise
     except Exception as e:
         return jsonify({
             'error': _safe_panel_error(e),
@@ -617,17 +655,17 @@ def get_market_candles():
 def get_market_quotes():
     """Batch delayed Yahoo quotes for equities/ETFs (watchlist). Free, no key."""
     try:
-        raw = request.args.get('symbols') or ''
-        symbols = [s.strip().upper() for s in raw.split(',') if s.strip()]
-        limit = int(request.args.get('limit') or 64)
-        limit = max(1, min(limit, 80))
+        symbols = normalize_symbol_list(request.args.get('symbols'))
+        limit = normalize_int(request.args.get('limit'), 64, 1, 80, 'limit')
         if not symbols:
             return jsonify({'quotes': {}, 'data_source': 'empty', 'count': 0}), 200
         payload = market_fetcher.fetch_yahoo_quotes_batch(symbols, limit=limit)
         payload['timestamp'] = datetime.now().isoformat()
         return jsonify(payload), 200
+    except (InvalidPanelInput, RefreshThrottled, UpstreamBusy):
+        raise
     except Exception as e:
-        return jsonify({'error': str(e), 'quotes': {}, 'data_source': 'error'}), 500
+        return jsonify({'error': _log_internal_error(e), 'quotes': {}, 'data_source': 'error'}), 500
 
 @app.route('/api/market/live', methods=['GET'])
 def get_live_bundle():
@@ -642,8 +680,10 @@ def get_live_bundle():
             'timestamp': market_state.get('timestamp'),
         }
         return jsonify(bundle), 200
+    except (InvalidPanelInput, RefreshThrottled, UpstreamBusy):
+        raise
     except Exception as e:
-        return jsonify({'error': str(e), 'data_source': 'empty'}), 500
+        return jsonify({'error': _log_internal_error(e), 'data_source': 'empty'}), 500
 
 
 @app.route('/api/market/predictions', methods=['GET'])
@@ -663,9 +703,11 @@ def get_predictions():
             'generated_at': datetime.now().isoformat(),
         }), 200
 
+    except (InvalidPanelInput, RefreshThrottled, UpstreamBusy):
+        raise
     except Exception as e:
         print(f"Error generating predictions: {str(e)}")
-        return jsonify({'error': str(e)}), 500
+        return jsonify({'error': _log_internal_error(e)}), 500
 
 @app.route('/api/indicators/rsi', methods=['POST'])
 def calculate_rsi():
@@ -687,8 +729,10 @@ def calculate_rsi():
             'oversold': float(rsi_values[-1]) < 30
         }), 200
     
+    except (InvalidPanelInput, RefreshThrottled, UpstreamBusy):
+        raise
     except Exception as e:
-        return jsonify({'error': str(e)}), 500
+        return jsonify({'error': _log_internal_error(e)}), 500
 
 @app.route('/api/indicators/ema', methods=['POST'])
 def calculate_ema():
@@ -708,8 +752,10 @@ def calculate_ema():
             'last_ema': float(ema_values[-1])
         }), 200
     
+    except (InvalidPanelInput, RefreshThrottled, UpstreamBusy):
+        raise
     except Exception as e:
-        return jsonify({'error': str(e)}), 500
+        return jsonify({'error': _log_internal_error(e)}), 500
 
 @app.route('/api/tree/nodes', methods=['GET'])
 def get_neural_tree_nodes():
@@ -725,8 +771,10 @@ def get_neural_tree_nodes():
             'timestamp': datetime.now().isoformat()
         }), 200
     
+    except (InvalidPanelInput, RefreshThrottled, UpstreamBusy):
+        raise
     except Exception as e:
-        return jsonify({'error': str(e)}), 500
+        return jsonify({'error': _log_internal_error(e)}), 500
 
 @app.route('/api/tree/connections', methods=['GET'])
 def get_neural_tree_connections():
@@ -739,8 +787,10 @@ def get_neural_tree_connections():
             'timestamp': datetime.now().isoformat()
         }), 200
     
+    except (InvalidPanelInput, RefreshThrottled, UpstreamBusy):
+        raise
     except Exception as e:
-        return jsonify({'error': str(e)}), 500
+        return jsonify({'error': _log_internal_error(e)}), 500
 
 # ==================== Error Handlers ====================
 
@@ -842,8 +892,10 @@ def get_advanced_analysis():
             },
             'note': sig.get('note'),
         }), 200
+    except (InvalidPanelInput, RefreshThrottled, UpstreamBusy):
+        raise
     except Exception as e:
-        return jsonify({'error': str(e)}), 500
+        return jsonify({'error': _log_internal_error(e)}), 500
 
 
 @app.route('/api/analysis/correlation', methods=['GET', 'POST'])
@@ -884,8 +936,10 @@ def get_correlation_analysis():
             'note': 'Correlacion de cierres recientes (no garantiza co-movimiento futuro).',
             'timestamp': datetime.now().isoformat(),
         }), 200
+    except (InvalidPanelInput, RefreshThrottled, UpstreamBusy):
+        raise
     except Exception as e:
-        return jsonify({'error': str(e)}), 500
+        return jsonify({'error': _log_internal_error(e)}), 500
 
 
 @app.route('/api/analysis/signals', methods=['GET'])
@@ -916,8 +970,10 @@ def get_trading_signals():
             'note': payload.get('note'),
             'signals': friendly,
         }), 200
+    except (InvalidPanelInput, RefreshThrottled, UpstreamBusy):
+        raise
     except Exception as e:
-        return jsonify({'error': str(e), 'data_source': 'empty'}), 500
+        return jsonify({'error': _log_internal_error(e), 'data_source': 'empty'}), 500
 
 
 @app.route('/api/performance/summary', methods=['GET'])
@@ -946,8 +1002,8 @@ def get_performance_summary():
 def get_signal_backtest():
     """Honest walk-forward of signal rules on live historical closes."""
     try:
-        symbol = (request.args.get('symbol') or 'BTC').upper()
-        horizon = int(request.args.get('horizon') or 1)
+        symbol = normalize_symbol(request.args.get('symbol'), default='BTC')
+        horizon = normalize_int(request.args.get('horizon'), 1, 1, 5, 'horizon')
         bundle = market_fetcher.fetch_live_bundle()
         assets = bundle.get('assets') or {}
         # map aliases
@@ -1000,8 +1056,10 @@ def get_signal_backtest():
             result['note'] = (result.get('note') or '') + ' Serie Yahoo delayed, no el tape LIVE de Binance.'
         result['timestamp'] = datetime.now().isoformat()
         return jsonify(result), 200
+    except (InvalidPanelInput, RefreshThrottled, UpstreamBusy):
+        raise
     except Exception as e:
-        return jsonify({'error': str(e), 'validated': False}), 500
+        return jsonify({'error': _log_internal_error(e), 'validated': False}), 500
 
 
 # ==================== Main ====================

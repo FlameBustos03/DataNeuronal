@@ -10,7 +10,7 @@ import time
 from datetime import datetime, timedelta
 
 import requests
-from data.panel_guard import protect_panel
+from data.panel_guard import protect_panel, upstream_slot
 
 OPENBB_BASE = os.environ.get('OPENBB_API_URL', 'http://127.0.0.1:6900').rstrip('/')
 
@@ -302,7 +302,8 @@ def describe_regime(curve, cpi, effr):
 
 def _get(path, params=None, timeout=REQUEST_TIMEOUT):
     url = f'{OPENBB_BASE}{path}'
-    response = requests.get(url, params=params or {}, timeout=timeout)
+    with upstream_slot():
+        response = requests.get(url, params=params or {}, timeout=timeout)
     response.raise_for_status()
     body = response.json()
     if isinstance(body, dict) and 'results' in body:

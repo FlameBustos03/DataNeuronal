@@ -213,3 +213,98 @@ def resolve_bind_host(value):
     if host == '0.0.0.0':
         return '0.0.0.0'
     raise ValueError('La dirección de escucha debe ser 127.0.0.1 o 0.0.0.0.')
+
+
+# ---------------------------------------------------------------------------
+# Legacy market endpoints: allowlists for period / interval / limit / symbols.
+# ---------------------------------------------------------------------------
+
+YAHOO_PERIODS = frozenset({'1d', '5d', '1mo', '3mo', '6mo', '1y', '2y', '5y', '10y', 'ytd', 'max'})
+BINANCE_INTERVALS = frozenset({
+    '1m', '3m', '5m', '15m', '30m', '1h', '2h', '4h', '6h', '8h', '12h', '1d', '3d', '1w', '1M',
+})
+MAX_KLINE_LIMIT = 1000
+MAX_QUOTE_SYMBOLS = 80
+
+
+def normalize_period(raw, default='1y'):
+    value = default if raw is None or str(raw).strip() == '' else str(raw).strip().lower()
+    if value not in YAHOO_PERIODS:
+        raise InvalidPanelInput('Parámetro period inválido.')
+    return value
+
+
+def normalize_interval(raw, default='1h'):
+    value = default if raw is None or str(raw).strip() == '' else str(raw).strip()
+    # '1M' (month) is case-sensitive on Binance; everything else is lowercase.
+    if value != '1M':
+        value = value.lower()
+    if value not in BINANCE_INTERVALS:
+        raise InvalidPanelInput('Parámetro interval inválido.')
+    return value
+
+
+def normalize_int(raw, default, minimum, maximum, name):
+    if raw is None or str(raw).strip() == '':
+        return default
+    text = str(raw).strip()
+    if not text.isascii() or not text.isdigit() or len(text) > 6:
+        raise InvalidPanelInput(f'Parámetro {name} inválido.')
+    value = int(text)
+    if value < minimum or value > maximum:
+        raise InvalidPanelInput(f'Parámetro {name} fuera de rango ({minimum}-{maximum}).')
+    return value
+
+
+def normalize_symbol_list(raw, max_symbols=MAX_QUOTE_SYMBOLS):
+    """Validate a comma-separated symbol list; reject the whole request on any bad entry."""
+    text = str(raw or '')
+    if len(text) > 32 * max_symbols:
+        raise InvalidPanelInput('Demasiados símbolos.')
+    symbols = []
+    for part in text.split(','):
+        if not part.strip(' '):
+            continue
+        symbols.append(normalize_symbol(part, default=None))
+        if len(symbols) > max_symbols:
+            raise InvalidPanelInput(f'Demasiados símbolos (máximo {max_symbols}).')
+    return symbols
+
+
+# ---------------------------------------------------------------------------
+# Concurrency cap for upstream market-data / OpenBB calls.
+# ---------------------------------------------------------------------------
+
+UPSTREAM_MAX_CONCURRENCY = 8
+UPSTREAM_WAIT_SECONDS = 10
+
+
+class UpstreamBusy(Exception):
+    """Too many upstream calls in flight; the request should be retried later."""
+
+    retry_after = 5
+
+
+_upstream_slots = threading.BoundedSemaphore(UPSTREAM_MAX_CONCURRENCY)
+
+
+class _UpstreamSlot:
+    def __init__(self, timeout):
+        self.timeout = timeout
+        self.acquired = False
+
+    def __enter__(self):
+        self.acquired = _upstream_slots.acquire(timeout=self.timeout)
+        if not self.acquired:
+            raise UpstreamBusy('Demasiadas consultas externas en curso.')
+        return self
+
+    def __exit__(self, *exc):
+        if self.acquired:
+            _upstream_slots.release()
+            self.acquired = False
+        return False
+
+
+def upstream_slot(timeout=None):
+    return _UpstreamSlot(UPSTREAM_WAIT_SECONDS if timeout is None else timeout)

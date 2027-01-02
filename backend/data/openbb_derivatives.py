@@ -9,7 +9,7 @@ import time
 from datetime import datetime
 
 import requests
-from data.panel_guard import protect_panel
+from data.panel_guard import protect_panel, upstream_slot
 
 OPENBB_BASE = os.environ.get('OPENBB_API_URL', 'http://127.0.0.1:6900').rstrip('/')
 
@@ -200,11 +200,12 @@ def describe_positioning(asset):
 
 
 def _read(path, params=None):
-    response = requests.get(
-        f'{OPENBB_BASE}{path}',
-        params=params or {},
-        timeout=REQUEST_TIMEOUT,
-    )
+    with upstream_slot():
+        response = requests.get(
+            f'{OPENBB_BASE}{path}',
+            params=params or {},
+            timeout=REQUEST_TIMEOUT,
+        )
     response.raise_for_status()
     body = response.json()
     if isinstance(body, dict) and 'results' in body:
