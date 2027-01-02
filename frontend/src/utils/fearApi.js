@@ -11,10 +11,11 @@ const ALLOWED_LABELS = new Set(['DAILY', 'CONTEXT', 'DELAYED', 'REF']);
 
 export const FEAR_TOPICS = [
   { id: 'ALL', label: 'Todos los temas' },
+  { id: 'war', label: 'Guerra y conflictos' },
+  { id: 'tariffs', label: 'Aranceles y comercio' },
   { id: 'inflation', label: 'Inflación' },
-  { id: 'recession', label: 'Recesión' },
-  { id: 'geopolitics', label: 'Geopolítica' },
-  { id: 'banking', label: 'Banca' },
+  { id: 'central_banks', label: 'Bancos centrales' },
+  { id: 'banking_stress', label: 'Estrés bancario' },
   { id: 'elections', label: 'Elecciones' },
 ];
 
