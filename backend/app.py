@@ -27,11 +27,32 @@ from analysis.backtest import walk_forward
 from models.prediction_model import PredictionModel
 from api.neural_tree import NeuralTreeAnalyzer
 
+_DEFAULT_CORS_ORIGINS = (
+    'http://localhost:3000',
+    'http://127.0.0.1:3000',
+)
+
+
+def _parse_cors_origins(raw: str | None) -> list[str]:
+    """Parse comma-separated CORS origins; never allow wildcard '*'."""
+    if not raw:
+        return list(_DEFAULT_CORS_ORIGINS)
+    origins = [o.strip().rstrip('/') for o in raw.split(',') if o.strip()]
+    origins = [o for o in origins if o != '*']
+    return origins or list(_DEFAULT_CORS_ORIGINS)
+
+
+ALLOWED_ORIGINS = _parse_cors_origins(os.environ.get('CORS_ALLOWED_ORIGINS'))
+
 # Initialize Flask app
 app = Flask(__name__)
 app.config['SECRET_KEY'] = os.environ.get('SECRET_KEY', 'dev-secret-key-change-in-production')
-CORS(app)
-socketio = SocketIO(app, cors_allowed_origins="*", async_mode='threading')
+CORS(
+    app,
+    resources={r'/api/*': {'origins': ALLOWED_ORIGINS}},
+    supports_credentials=False,
+)
+socketio = SocketIO(app, cors_allowed_origins=ALLOWED_ORIGINS, async_mode='threading')
 
 # Initialize components
 market_fetcher = MarketDataFetcher()
