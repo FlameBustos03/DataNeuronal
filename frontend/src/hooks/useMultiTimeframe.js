@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { BINANCE_MAP, isLiveSymbol } from './useLiveMarket';
+import { BINANCE_MAP } from './useLiveMarket';
 import { reliableGet } from '../utils/reliableClient';
 
 const TFS = [
@@ -12,6 +12,7 @@ const TFS = [
 ];
 
 const HOSTS = ['https://api.binance.com', 'https://data-api.binance.vision'];
+const API = process.env.REACT_APP_API_URL || 'http://localhost:5001/api';
 
 /**
  * Align 1m→D: traders in r/Daytrading ask for this before taking a side.
@@ -32,11 +33,6 @@ export function useMultiTimeframe(symbol) {
   const [status, setStatus] = useState('idle');
 
   useEffect(() => {
-    if (!isLiveSymbol(symbol)) {
-      setRows(TFS.map((t) => ({ ...t, bias: 'demo', chg: null })));
-      setStatus('synthetic');
-      return undefined;
-    }
     const pair = BINANCE_MAP[symbol];
     let cancelled = false;
     const abort = new AbortController();
@@ -45,6 +41,21 @@ export function useMultiTimeframe(symbol) {
     Promise.all(
       TFS.map(async (tf) => {
         try {
+          if (!pair) {
+            const response = await fetch(
+              `${API}/market/candles?symbol=${encodeURIComponent(symbol)}&interval=${tf.id}&limit=24`,
+              { signal: abort.signal }
+            );
+            if (!response.ok) throw new Error(`Backend ${response.status}`);
+            const body = await response.json();
+            const rows = Array.isArray(body?.candles) ? body.candles : [];
+            if (rows.length < 5) return { ...tf, bias: 'neutral', chg: null };
+            const open = Number(rows[0].y?.[0]);
+            const close = Number(rows[rows.length - 1].y?.[3]);
+            const chg = open ? ((close - open) / open) * 100 : 0;
+            const bias = chg > 0.15 ? 'bullish' : chg < -0.15 ? 'bearish' : 'neutral';
+            return { ...tf, bias, chg };
+          }
           const urls = HOSTS.map((h) => `${h}/api/v3/klines?symbol=${pair}&interval=${tf.id}&limit=24`);
           const { data } = await reliableGet(urls, {
             signal: abort.signal,
@@ -66,7 +77,7 @@ export function useMultiTimeframe(symbol) {
     ).then((out) => {
       if (!cancelled) {
         setRows(out);
-        setStatus('live');
+        setStatus(pair ? 'live' : 'delayed');
       }
     });
 

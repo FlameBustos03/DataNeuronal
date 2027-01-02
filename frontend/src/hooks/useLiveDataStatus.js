@@ -4,12 +4,19 @@ import axios from 'axios';
 const API = process.env.REACT_APP_API_URL || 'http://localhost:5001/api';
 
 /**
- * Tracks backend market data_source (live | simulated) and last update time.
+ * Tracks backend market data_source (live | mixed | delayed | empty | unknown).
  * Polls /market/live (preferred) and falls back to /health.
  */
+function normalizeSource(src) {
+  const value = String(src || '').toLowerCase();
+  if (value === 'live' || value === 'mixed' || value === 'delayed' || value === 'empty') return value;
+  if (value === 'simulated') return 'empty';
+  return 'unknown';
+}
+
 export function useLiveDataStatus(pollMs = 10000) {
   const [state, setState] = useState({
-    dataSource: 'unknown', // live | simulated | unknown
+    dataSource: 'unknown', // live | mixed | delayed | empty | unknown
     lastUpdate: null,
     price: null,
     symbol: null,
@@ -20,16 +27,13 @@ export function useLiveDataStatus(pollMs = 10000) {
   const refresh = useCallback(async (signal) => {
     try {
       const { data } = await axios.get(`${API}/market/live`, {
-        timeout: 10000,
+        timeout: 25000,
         signal,
       });
       const ws = data?.websocket || {};
-      const src =
-        ws.data_source ||
-        data?.data_source ||
-        (Object.keys(data?.assets || {}).length ? 'live' : 'simulated');
+      const src = data?.data_source || ws.data_source || 'unknown';
       const next = {
-        dataSource: src === 'live' ? 'live' : src === 'simulated' ? 'simulated' : 'unknown',
+        dataSource: normalizeSource(src),
         lastUpdate: ws.timestamp || data?.fetched_at || new Date().toISOString(),
         price: ws.price ?? null,
         symbol: 'CL=F',
@@ -49,12 +53,7 @@ export function useLiveDataStatus(pollMs = 10000) {
       try {
         const { data } = await axios.get(`${API}/health`, { timeout: 6000, signal });
         setState({
-          dataSource:
-            data?.market_data_source === 'live'
-              ? 'live'
-              : data?.market_data_source === 'simulated'
-              ? 'simulated'
-              : 'unknown',
+          dataSource: normalizeSource(data?.market_data_source),
           lastUpdate: data?.timestamp || null,
           price: data?.market_price ?? null,
           symbol: 'CL=F',

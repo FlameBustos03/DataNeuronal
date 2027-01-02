@@ -1,0 +1,4 @@
+# OpenBB 5 runs in its own virtualenv (Python >= 3.10).
+# Do not install this into the Flask venv: that environment stays on Python 3.9.
+# Apache-2.0. Pin the 5.x line.
+openbb>=5,<6

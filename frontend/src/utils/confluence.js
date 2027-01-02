@@ -5,6 +5,8 @@
  * invent a second score.
  */
 
+import { formatDeskPrice } from './formatPrice';
+
 export const ACTIONS = ['COMPRA', 'VENTA', 'ESPERAR', 'SEÑALES MIXTAS'];
 
 const ORIGIN_RANK = {
@@ -46,15 +48,11 @@ function invalidationCopy(action, packResults = {}, lastPrice) {
   const zone = sr?.zones?.[0];
   const px =
     Number.isFinite(lastPrice) && lastPrice > 0
-      ? lastPrice >= 10
-        ? lastPrice.toFixed(2)
-        : lastPrice.toFixed(4)
+      ? formatDeskPrice(lastPrice)
       : null;
   const zonePx =
     Number.isFinite(zone?.mid) && zone.mid > 0
-      ? zone.mid >= 10
-        ? zone.mid.toFixed(2)
-        : zone.mid.toFixed(4)
+      ? formatDeskPrice(zone.mid)
       : null;
 
   if (action === 'COMPRA') {

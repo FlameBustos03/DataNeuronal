@@ -1,7 +1,6 @@
 """
 Live market update loop for Socket.IO.
-Uses MarketDataFetcher (Binance + Yahoo). Falls back to local simulation
-and flags every payload with data_source: 'live' | 'simulated'.
+Uses MarketDataFetcher (Binance LIVE + Yahoo DELAYED). Never invents ticks.
 """
 
 from __future__ import annotations
@@ -38,11 +37,7 @@ class LiveMarketUpdater:
         self.room = room
         self._thread: Optional[threading.Thread] = None
         self._stop = threading.Event()
-        # simulation state (fallback only)
-        self._sim_price = float(market_state.get("price") or 75.0)
-        self._sim_volume = float(market_state.get("volume") or 2_500_000)
-        self._price_trend = 0.0
-        self._last_live_price: Optional[float] = None
+        self._last_tick: Optional[Dict[str, Any]] = None
         self._consecutive_failures = 0
 
     def start(self):
@@ -95,28 +90,10 @@ class LiveMarketUpdater:
             updated.append(n)
         return updated
 
-    def _simulate_tick(self) -> Dict[str, Any]:
-        change = float(np.random.uniform(-0.5, 0.5) + (self._price_trend * 0.1))
-        self._sim_price = max(50.0, self._sim_price + change)
-        self._price_trend += float(np.random.uniform(-0.2, 0.2))
-        self._price_trend = float(np.clip(self._price_trend, -1, 1))
-        self._sim_volume = max(1_000_000.0, self._sim_volume + float(np.random.uniform(-500_000, 500_000)))
-        rsi = float(np.clip(30 + (self._price_trend * 20) + np.random.uniform(-5, 5), 0, 100))
-        ema_ratio = 1.0 + (self._price_trend * 0.02)
-        return {
-            "price": self._sim_price,
-            "volume": self._sim_volume,
-            "rsi": rsi,
-            "ema_ratio": ema_ratio,
-            "data_source": "simulated",
-            "symbol": "CL=F",
-            "extras": {},
-        }
-
     def _live_tick(self) -> Optional[Dict[str, Any]]:
         bundle = self.market_fetcher.fetch_live_bundle()
         assets = bundle.get("assets") or {}
-        # Primary feed for USD/OIL room: WTI
+        # Primary feed for USD/OIL room: WTI delayed Yahoo
         primary = assets.get("WTI") or assets.get("BRENT")
         if not primary:
             return None
@@ -126,11 +103,6 @@ class LiveMarketUpdater:
         ema_ratio = self._compute_ema_ratio(closes)
         price = float(primary["price"])
         volume = float(primary.get("volume") or 0.0)
-        # Keep sim baseline aligned so fallback is smooth
-        self._sim_price = price
-        if volume > 0:
-            self._sim_volume = volume
-        self._last_live_price = price
 
         extras = {}
         for key in ("BRENT", "DXY", "BTC", "ETH", "DYDX", "SOL"):
@@ -141,19 +113,25 @@ class LiveMarketUpdater:
                     "volume": a.get("volume"),
                     "source": a.get("source"),
                     "change_pct": a.get("change_pct"),
+                    "data_source": a.get("data_source"),
+                    "feed": a.get("feed"),
                 }
 
-        return {
+        tick = {
             "price": price,
             "volume": volume,
             "rsi": rsi,
             "ema_ratio": ema_ratio,
-            "data_source": "live",
+            "data_source": "delayed",
+            "feed": "DELAYED",
             "symbol": primary.get("symbol", "CL=F"),
             "bar_timestamp": primary.get("timestamp"),
             "extras": extras,
             "bundle_errors": bundle.get("errors") or {},
+            "bundle_source": bundle.get("data_source"),
         }
+        self._last_tick = tick
+        return tick
 
     def _emit_payload(self, tick: Dict[str, Any]):
         nodes = self._build_nodes(tick["rsi"], tick["volume"])
@@ -178,38 +156,27 @@ class LiveMarketUpdater:
             "connections": connections,
             "timestamp": ts,
             "data_source": tick["data_source"],
+            "feed": tick.get("feed") or "DELAYED",
             "symbol": tick.get("symbol"),
             "bar_timestamp": tick.get("bar_timestamp"),
             "extras": tick.get("extras") or {},
+            "stale": bool(tick.get("stale")),
         }
 
         # Single broadcast (all clients). Room join still supported for subscribe UX.
         self.socketio.emit("market_update", payload)
 
-        # Occasional market_event: live volume spike vs random sim event
-        if tick["data_source"] == "live":
-            extras = tick.get("extras") or {}
-            btc = extras.get("BTC") or {}
-            chg = abs(float(btc.get("change_pct") or 0))
-            if chg >= 3.0 and np.random.random() > 0.7:
-                self.socketio.emit(
-                    "market_event",
-                    {
-                        "type": "volatility",
-                        "message": f"BTC 24h move {btc.get('change_pct')}%",
-                        "timestamp": ts,
-                        "data_source": "live",
-                    },
-                )
-        elif np.random.random() > 0.98:
-            event_type = np.random.choice(["news", "volume_spike", "volatility"])
+        extras = tick.get("extras") or {}
+        btc = extras.get("BTC") or {}
+        chg = abs(float(btc.get("change_pct") or 0))
+        if chg >= 3.0 and np.random.random() > 0.7:
             self.socketio.emit(
                 "market_event",
                 {
-                    "type": event_type,
-                    "message": f"Evento de mercado: {event_type.upper()}",
+                    "type": "volatility",
+                    "message": f"BTC 24h move {btc.get('change_pct')}%",
                     "timestamp": ts,
-                    "data_source": "simulated",
+                    "data_source": "live",
                 },
             )
 
@@ -227,18 +194,21 @@ class LiveMarketUpdater:
 
                 if tick is None:
                     self._consecutive_failures += 1
-                    tick = self._simulate_tick()
+                    if self._last_tick:
+                        tick = dict(self._last_tick)
+                        tick["stale"] = True
                     if self._consecutive_failures <= 3 or self._consecutive_failures % 12 == 0:
                         print(
-                            f"⚠️ Using simulated market data "
-                            f"(failures={self._consecutive_failures})"
+                            f"⚠️ Yahoo WTI delayed unavailable "
+                            f"(failures={self._consecutive_failures}); no synthetic tick"
                         )
                 else:
                     if self._consecutive_failures:
-                        print("✅ Live market data restored")
+                        print("✅ Delayed WTI quote restored")
                     self._consecutive_failures = 0
 
-                self._emit_payload(tick)
+                if tick is not None:
+                    self._emit_payload(tick)
 
             except Exception as e:
                 print(f"Error in live market loop: {e}")

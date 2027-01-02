@@ -15,7 +15,6 @@ import {
 import { useMarketStats } from '../../hooks/useMarketStats';
 import { hasFinnhub } from '../../utils/providers';
 import { useReferenceQuotes } from '../../hooks/useReferenceQuotes';
-import { useIndicativeQuotes } from '../../hooks/useIndicativeQuotes';
 import {
   ASSET_CLASSES,
   THEMES,
@@ -332,17 +331,15 @@ export default function MarketBrowser({ onOpenChart, onOpenTree, onOpenQuant, on
     return [linkedSym, ...fromRows].filter(Boolean);
   }, [filtered, linked]);
 
-  const { quotes } = useReferenceQuotes(refSyms, { limit: 48 });
-  const indicative = useIndicativeQuotes(refSyms);
+  const { quotes } = useReferenceQuotes(refSyms, { limit: 120 });
   const prevPx = useRef({});
   const [flash, setFlash] = useState({});
 
   const rows = useMemo(
     () =>
       filtered.map((a) => {
-        const s = a.live ? stats[a.symbol] : quotes[a.symbol] || indicative[a.symbol];
+        const s = a.live ? stats[a.symbol] : quotes[a.symbol];
         const delayed = Boolean(!a.live && quotes[a.symbol]);
-        const sim = Boolean(!a.live && !quotes[a.symbol] && indicative[a.symbol]);
         return {
           ...a,
           price: Number(s?.price),
@@ -351,10 +348,9 @@ export default function MarketBrowser({ onOpenChart, onOpenTree, onOpenQuant, on
           high: Number(s?.high),
           low: Number(s?.low),
           delayed,
-          sim,
         };
       }),
-    [filtered, stats, quotes, indicative]
+    [filtered, stats, quotes]
   );
 
   useEffect(() => {
@@ -400,10 +396,13 @@ export default function MarketBrowser({ onOpenChart, onOpenTree, onOpenQuant, on
         icon={Globe}
         kicker="Trade"
         title="Markets"
-        subtitle="Qué: universo por clase, con ETFs tipo Finviz. Qué importa: el ticker. LIVE = Binance; DELAYED = Yahoo (o Finnhub); REF = seed local (nunca LIVE)."
+        subtitle="Qué: universo por clase, con ETFs tipo Finviz. Qué importa: el ticker. LIVE = Binance; DELAYED = Yahoo (o Finnhub). Sin quote delayed el precio queda en blanco."
       >
         <Chip $tone="primary">{rows.length} símbolos</Chip>
         <Chip $tone={liveCount ? 'up' : 'muted'}>{liveCount} LIVE</Chip>
+        {!liveCount && rows.some((r) => r.delayed) ? (
+          <Chip $tone="warn">{rows.filter((r) => r.delayed).length} DELAYED</Chip>
+        ) : null}
         {hasFinnhub() && <Chip $tone="warn">Finnhub DELAYED</Chip>}
         {onOpenHeatmap && (
           <GhostBtn type="button" onClick={() => onOpenHeatmap()}>
@@ -530,10 +529,10 @@ export default function MarketBrowser({ onOpenChart, onOpenTree, onOpenQuant, on
                         ? 'Stream real de Binance'
                         : r.delayed
                         ? 'Quote delayed (Yahoo/Finnhub) — no L2'
-                        : 'Tape indicativo local — no es un quote de mercado'
+                        : 'Sin quote Yahoo delayed todavía'
                     }
                   >
-                    {r.live ? 'LIVE' : r.delayed ? 'DELAYED' : 'REF'}
+                    {r.live ? 'LIVE' : r.delayed ? 'DELAYED' : '—'}
                   </Chip>
                 </div>
                 <div className="acts hide2">
@@ -571,8 +570,8 @@ export default function MarketBrowser({ onOpenChart, onOpenTree, onOpenQuant, on
 
         <Note>
           <Globe />
-          LIVE = Binance público. DELAYED = Yahoo via backend (o Finnhub). REF = seed local
-          en ETFs — se mueve, no se etiqueta LIVE. Todos los ETFs entran como favoritos.
+          LIVE = Binance público. DELAYED = Yahoo via backend (o Finnhub). Sin quote delayed
+          el last queda vacío. Todos los ETFs entran como favoritos.
         </Note>
       </Body>
     </Page>

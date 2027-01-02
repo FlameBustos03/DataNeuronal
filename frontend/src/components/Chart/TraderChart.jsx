@@ -27,6 +27,7 @@ import {
   chartTickMarkFormatter,
   formatChartCrosshairTime,
 } from '../../utils/localTime';
+import { formatDeskPrice } from '../../utils/formatPrice';
 
 
 const Wrap = styled.div`
@@ -645,7 +646,15 @@ export default function TraderChart({
     const series = candleRef.current;
     const vol = volRef.current;
     const chart = chartRef.current;
-    if (!series || !vol || !chart || !mapped.ohlc.length) return;
+    if (!series || !vol || !chart) return;
+    if (!mapped.ohlc.length) {
+      series.setData([]);
+      vol.setData([]);
+      keyRef.current = dataKey;
+      firstTimeRef.current = null;
+      lastLenRef.current = 0;
+      return;
+    }
 
     const first = mapped.ohlc[0].time;
     const keyChanged = keyRef.current !== dataKey;
@@ -798,7 +807,7 @@ export default function TraderChart({
   const show = hover || last;
   const chg = hover ? hover.chg : last && last.open ? ((last.close - last.open) / last.open) * 100 : 0;
   const up = chg >= 0;
-  const px = (n) => (n == null ? '—' : n >= 1000 ? n.toFixed(1) : n >= 10 ? n.toFixed(2) : n.toFixed(4));
+  const px = (n) => (n == null ? '—' : formatDeskPrice(n));
   const rsiNow = studies.rsi[studies.rsi.length - 1]?.value;
   const macdNow = studies.hist[studies.hist.length - 1]?.value;
   const volNow = hover ? null : mapped.vol[mapped.vol.length - 1]?.value;
@@ -843,7 +852,7 @@ export default function TraderChart({
             <IconBtn type="button" title="Velas más grandes" onClick={() => zoomBy(1.25)}>
               <Plus />
             </IconBtn>
-            <IconBtn type="button" title="Snap to live · última vela" onClick={goLive}>
+            <IconBtn type="button" title="Ir a la última vela" onClick={goLive}>
               <ChevronsRight />
             </IconBtn>
             <IconBtn type="button" title="Reset vista" onClick={resetView}>

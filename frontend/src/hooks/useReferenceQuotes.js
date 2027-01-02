@@ -8,7 +8,7 @@ const API = process.env.REACT_APP_API_URL || 'http://localhost:5001/api';
 /**
  * Delayed quotes for symbols Binance does not stream (ETFs, equities).
  * Prefer free Yahoo via backend /api/market/quotes; optional Finnhub overlay.
- * Never promoted to LIVE. Falls through to indicative REF when empty.
+ * Never promoted to LIVE. Empty quotes stay blank until Yahoo delayed answers.
  */
 
 function fromYahoo(q) {
@@ -47,7 +47,15 @@ function fromFinnhub(q) {
   };
 }
 
-export function useReferenceQuotes(symbols = [], { intervalMs = 60_000, limit = 48 } = {}) {
+const QUOTE_CHUNK = 40;
+
+export function chunkQuoteSymbols(symbols, size = QUOTE_CHUNK) {
+  const chunks = [];
+  for (let i = 0; i < symbols.length; i += size) chunks.push(symbols.slice(i, i + size));
+  return chunks;
+}
+
+export function useReferenceQuotes(symbols = [], { intervalMs = 60_000, limit = 120 } = {}) {
   const list = useMemo(() => {
     const seen = new Set();
     return (symbols || [])
@@ -69,6 +77,8 @@ export function useReferenceQuotes(symbols = [], { intervalMs = 60_000, limit = 
     }
 
     let cancelled = false;
+    let retryTimer;
+    let emptyRetries = 0;
     const abort = new AbortController();
     const syms = roster.split(',');
 
@@ -76,24 +86,27 @@ export function useReferenceQuotes(symbols = [], { intervalMs = 60_000, limit = 
       setStatus((prev) => (prev === 'live' || prev === 'delayed' ? prev : 'loading'));
       const next = {};
       try {
-        const { data } = await reliableGet(
-          `${API}/market/quotes?symbols=${encodeURIComponent(syms.join(','))}&limit=${limit}`,
-          {
-            cacheKey: `yahoo:quotes:${roster}`,
-            ttlMs: 45_000,
-            retries: 1,
-            timeout: 20000,
-            signal: abort.signal,
-          }
-        );
-        const map = data?.quotes || {};
-        Object.keys(map).forEach((symbol) => {
-          const row = fromYahoo(map[symbol]);
-          if (row) next[symbol] = row;
-        });
+        const chunks = chunkQuoteSymbols(syms, QUOTE_CHUNK);
+        for (const chunk of chunks) {
+          const { data } = await reliableGet(
+            `${API}/market/quotes?symbols=${encodeURIComponent(chunk.join(','))}&limit=${chunk.length}`,
+            {
+              cacheKey: `yahoo:quotes:${chunk.join(',')}`,
+              ttlMs: 45_000,
+              retries: 1,
+              timeout: 45000,
+              signal: abort.signal,
+            }
+          );
+          const map = data?.quotes || {};
+          Object.keys(map).forEach((symbol) => {
+            const row = fromYahoo(map[symbol]);
+            if (row) next[symbol] = row;
+          });
+        }
       } catch (err) {
-        if (cancelled || err?.name === 'AbortError') return;
-        /* Yahoo path failed — try Finnhub below / keep prior */
+        if (cancelled || abort.signal.aborted) return;
+        /* Yahoo path failed or timed out — try Finnhub below / keep prior */
       }
 
       // Optional Finnhub fill for any still-missing symbols (requires key)
@@ -126,7 +139,13 @@ export function useReferenceQuotes(symbols = [], { intervalMs = 60_000, limit = 
       setQuotes((prev) => ({ ...prev, ...next }));
       const n = Object.keys(next).length;
       setStatus(n ? 'delayed' : 'error');
-      setError(n ? '' : 'Sin quotes Yahoo/Finnhub — usando REF');
+      setError(n ? '' : 'Sin quotes Yahoo/Finnhub — last en blanco');
+      if (!n && emptyRetries < 8) {
+        emptyRetries += 1;
+        retryTimer = setTimeout(load, 2500);
+      } else if (n) {
+        emptyRetries = 0;
+      }
     };
 
     load();
@@ -135,6 +154,7 @@ export function useReferenceQuotes(symbols = [], { intervalMs = 60_000, limit = 
       cancelled = true;
       abort.abort();
       clearInterval(id);
+      clearTimeout(retryTimer);
     };
   }, [roster, intervalMs, limit]);
 

@@ -183,8 +183,9 @@ export default function DataDesk() {
         </Card>
 
         <Note>
-          Crypto tape = Binance público. ETFs/equities = REFERENCE, o DELAYED si hay
-          Finnhub key. Nunca inventamos un last de SPY y lo pintamos LIVE.
+          Crypto tape = Binance público. ETFs y equities = Yahoo DELAYED vía el backend;
+          Finnhub es un overlay opcional. Las velas del chart de esos tickers también son
+          DELAYED. Nunca inventamos un last de SPY y lo pintamos LIVE.
         </Note>
       </Body>
     </Page>

@@ -617,7 +617,7 @@ export default function Heatmap({ onOpenInTree, onOpenInChart, onOpenInQuant, on
           </LegendRow>
 
           <Note>
-            Cada zona es una matriz 5×5 (máximo 25). El “de N” es el tape filtrado; la cuadrícula no lo pinta entero. Solo feed LIVE (Binance). ETFs viven en Markets (REF / DELAYED), no aquí.
+            Cada zona es una matriz 5×5 (máximo 25). El “de N” es el tape filtrado; la cuadrícula no lo pinta entero. Solo feed LIVE (Binance). ETFs viven en Markets (DELAYED), no aquí.
           </Note>
         </Body>
       )}

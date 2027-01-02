@@ -3,6 +3,7 @@ import styled from 'styled-components';
 import { Waves, CandlestickChart, Network, Atom, BookOpen } from 'lucide-react';
 import { useOrderFlow } from '../../hooks/useOrderFlow';
 import { isLiveSymbol } from '../../hooks/useLiveMarket';
+import { useReferenceQuotes } from '../../hooks/useReferenceQuotes';
 import { setQuote, snapshot, subscribePaper, cancelOrder, cancelAll, unrealized } from '../../utils/paperEngine';
 import { linkSymbol, getLinked, subscribeLink } from '../../utils/linkBus';
 import { loadDeskWatchlist } from '../../utils/deskWatchlist';
@@ -14,6 +15,7 @@ import ConfluenceStrip from '../Confluence/ConfluenceStrip';
 import RiskDesk from '../Desk/RiskDesk';
 import { useDeskAuth } from '../../context/DeskAuth';
 import { formatLocalTime } from '../../utils/localTime';
+import { formatDeskPrice } from '../../utils/formatPrice';
 
 const Page = styled.div`
   height: 100%;
@@ -305,6 +307,10 @@ export default function FlowDesk({
   const watch = useMemo(() => loadDeskWatchlist().map((w) => w.symbol).filter(isLiveSymbol).slice(0, 8), []);
 
   const flow = useOrderFlow(symbol);
+  const live = isLiveSymbol(symbol);
+  const { quotes: delayedQuotes } = useReferenceQuotes(live ? [] : [symbol], { limit: 1 });
+  const delayedLast = Number(delayedQuotes[symbol]?.price);
+  const last = live ? flow.last : (Number.isFinite(delayedLast) ? delayedLast : null);
 
   useEffect(() => {
     if (initialSymbol) setSymbol(initialSymbol);
@@ -328,10 +334,12 @@ export default function FlowDesk({
   }, []);
 
   useEffect(() => {
-    if (Number.isFinite(flow.last)) {
+    if (live && Number.isFinite(flow.last)) {
       setQuote(symbol, { last: flow.last, bid: flow.bid, ask: flow.ask });
+    } else if (!live && Number.isFinite(delayedLast)) {
+      setQuote(symbol, { last: delayedLast, bid: delayedLast, ask: delayedLast });
     }
-  }, [symbol, flow.last, flow.bid, flow.ask]);
+  }, [symbol, live, flow.last, flow.bid, flow.ask, delayedLast]);
 
   useEffect(() => {
     const onKey = (e) => {
@@ -361,7 +369,6 @@ export default function FlowDesk({
   const pos = paper.positions[symbol];
   const working = paper.working.filter((o) => o.symbol === symbol);
   const fills = paper.fills.filter((f) => f.symbol === symbol).slice(0, 8);
-  const live = isLiveSymbol(symbol);
   const uPnl = unrealized(symbol);
   const uPct = pos && pos.avg > 0 ? (uPnl / (pos.avg * pos.qty)) * 100 : 0;
 
@@ -378,9 +385,10 @@ export default function FlowDesk({
         <Tools>
           <Chip $tone={live ? 'up' : 'muted'}>{live ? flow.quality || 'LIVE L2' : 'NO L2'}</Chip>
           <Chip $tone="warn" title="Paper engine local — no hay broker live">PAPER</Chip>
-          {Number.isFinite(flow.last) && (
-            <Chip $tone="primary">
-              {flow.last >= 10 ? flow.last.toFixed(2) : flow.last.toFixed(4)}
+          {Number.isFinite(last) && (
+            <Chip $tone="primary" title={live ? 'Last LIVE Binance' : 'Last Yahoo DELAYED'}>
+              {formatDeskPrice(last)}
+              {!live ? ' DLY' : ''}
             </Chip>
           )}
           {watch.slice(0, 5).map((s) => (
@@ -442,10 +450,10 @@ export default function FlowDesk({
         symbol={symbol}
         onAddToNotebook={onAddToNotebook}
         onOpenFlow={undefined}
-        lastPrice={flow.last}
+        lastPrice={last}
       />
 
-      {(flow.status === 'error' || flow.status === 'reconnecting' || flow.status === 'synthetic') && (
+      {(flow.status === 'error' || flow.status === 'reconnecting' || flow.status === 'nol2') && (
         <StatusBanner
           tone={flow.status === 'error' ? 'error' : 'warn'}
           message={flow.error || 'Feed FLOW intermitente'}
@@ -493,9 +501,9 @@ export default function FlowDesk({
         <TicketCol>
           <FlowTicket
             symbol={symbol}
-            last={flow.last}
-            bid={flow.bid}
-            ask={flow.ask}
+            last={last}
+            bid={live ? flow.bid : last}
+            ask={live ? flow.ask : last}
             preloadSide={sideHint}
             preloadPrice={pickPx}
             onAddToNotebook={onAddToNotebook}
@@ -504,7 +512,7 @@ export default function FlowDesk({
           <RiskDesk
             compact
             isGuest={isGuest}
-            entry={flow.last}
+            entry={last}
             symbol={symbol}
             onAddToNotebook={onAddToNotebook}
           />
@@ -515,7 +523,7 @@ export default function FlowDesk({
             <span className="s">{pos ? pos.side : 'FLAT'}</span>
             <span>
               {pos
-                ? `${pos.qty} @ ${pos.avg.toFixed(pos.avg >= 10 ? 2 : 4)} · mark ${Number.isFinite(flow.last) ? (flow.last >= 10 ? flow.last.toFixed(2) : flow.last.toFixed(4)) : '—'}`
+                ? `${pos.qty} @ ${formatDeskPrice(pos.avg)} · mark ${Number.isFinite(last) ? formatDeskPrice(last) : '—'}`
                 : 'Sin posición paper'}
             </span>
             <span style={{ color: uPnl >= 0 ? 'var(--buy)' : 'var(--sell)' }}>

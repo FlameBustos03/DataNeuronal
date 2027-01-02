@@ -7,6 +7,7 @@ import {
   hostPortrait,
   seedFrom,
 } from '../../utils/clipVisual';
+import { formatDeskPrice } from '../../utils/formatPrice';
 
 const BUY = '#26A69A';
 const SELL = '#EF5350';
@@ -52,10 +53,7 @@ function buildCandles(seed, count, story, base) {
 }
 
 function fmtPx(n) {
-  if (!Number.isFinite(n)) return '—';
-  if (n >= 1000) return n.toLocaleString(undefined, { maximumFractionDigits: 0 });
-  if (n >= 100) return n.toFixed(2);
-  return n.toFixed(4);
+  return formatDeskPrice(n);
 }
 
 function roundRect(ctx, x, y, w, h, r) {

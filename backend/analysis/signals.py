@@ -37,7 +37,13 @@ def pearson_correlation(a: Sequence[float], b: Sequence[float]) -> Optional[floa
     return float(c)
 
 
-def build_asset_signal(symbol: str, closes: Sequence[float], volumes: Optional[Sequence[float]], indicators) -> Dict[str, Any]:
+def build_asset_signal(
+    symbol: str,
+    closes: Sequence[float],
+    volumes: Optional[Sequence[float]],
+    indicators,
+    data_source: str = 'live',
+) -> Dict[str, Any]:
     closes = [float(c) for c in closes if c is not None]
     if len(closes) < 20:
         return {
@@ -48,7 +54,7 @@ def build_asset_signal(symbol: str, closes: Sequence[float], volumes: Optional[S
             'price': closes[-1] if closes else None,
             'reasons': ['Datos insuficientes para un veredicto tecnico (se necesitan ~20 cierres).'],
             'indicators': {},
-            'data_source': 'live' if closes else 'simulated',
+            'data_source': data_source if closes else 'empty',
             'validated': False,
             'note': 'Sin porcentaje de precision — solo reglas tecnicas transparentes.',
         }
@@ -170,26 +176,46 @@ def build_asset_signal(symbol: str, closes: Sequence[float], volumes: Optional[S
             'bb_mid': mid_v,
             'bb_lower': lower_v,
         },
-        'data_source': 'live',
+        'data_source': data_source,
         'validated': False,
         'note': 'Reglas tecnicas transparentes. No hay % de precision validado historicamente.',
         'timestamp': datetime.now().isoformat(),
     }
 
 
+def _quote_data_source(quote: Dict[str, Any]) -> str:
+    source = str((quote or {}).get('source') or '').lower()
+    if source == 'binance':
+        return 'live'
+    if source == 'yahoo':
+        return 'delayed'
+    return str((quote or {}).get('data_source') or 'delayed')
+
+
 def build_signals_bundle(assets: Dict[str, Dict[str, Any]], indicators) -> Dict[str, Any]:
     out = {}
+    sources = set()
     for key, quote in (assets or {}).items():
         closes = quote.get('closes') or []
         volumes = quote.get('volumes')
         # if only ticker, skip thin
         if len(closes) < 5 and quote.get('price') is not None:
             closes = [float(quote['price'])]
-        out[key] = build_asset_signal(key, closes, volumes, indicators)
+        data_source = _quote_data_source(quote)
+        sources.add(data_source)
+        out[key] = build_asset_signal(key, closes, volumes, indicators, data_source=data_source)
+    if not out:
+        bundle_source = 'empty'
+    elif sources == {'live'}:
+        bundle_source = 'live'
+    elif sources == {'delayed'}:
+        bundle_source = 'delayed'
+    else:
+        bundle_source = 'mixed'
     return {
         'timestamp': datetime.now().isoformat(),
-        'data_source': 'live' if out else 'simulated',
+        'data_source': bundle_source,
         'validated': False,
-        'note': 'Senales calculadas en vivo. Sin claim de precision %.',
+        'note': 'Senales descriptivas sobre cierres LIVE o DELAYED. Sin claim de precision %.',
         'signals': out,
     }

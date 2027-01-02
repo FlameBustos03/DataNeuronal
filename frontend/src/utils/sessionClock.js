@@ -6,10 +6,12 @@ const FX = new Set(['EURUSD', 'GBPUSD', 'USDJPY']);
 export function getMarketSession(symbol, candles = []) {
   const now = new Date();
   const utcH = now.getUTCHours();
-  const liveCrypto = !FX.has(symbol) && symbol !== 'CL1!' && symbol !== 'DXY';
+  const liveCrypto = !FX.has(symbol) && symbol !== 'CL1!' && symbol !== 'DXY'
+    && (String(symbol || '').endsWith('USD') || symbol === 'DYDX' || symbol === 'RENDER');
+  const usCash = !liveCrypto && !FX.has(symbol) && symbol !== 'CL1!' && symbol !== 'DXY';
 
-  let label = '24/7 crypto';
-  let state = 'open';
+  let label = usCash ? 'US cash · DELAYED' : '24/7 crypto';
+  let state = usCash ? 'delayed' : 'open';
   if (FX.has(symbol)) {
     // Rough FX sessions UTC
     if (utcH >= 0 && utcH < 7) {

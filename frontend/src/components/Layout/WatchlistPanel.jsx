@@ -3,6 +3,7 @@ import styled from 'styled-components';
 import { Pin, Plus, Search, X } from 'lucide-react';
 import { isLiveSymbol } from '../../hooks/useLiveMarket';
 import { FALLBACK_WATCHLIST } from '../../utils/deskWatchlist';
+import { formatDeskPrice } from '../../utils/formatPrice';
 
 const Panel = styled.div`
   display: flex;
@@ -174,11 +175,7 @@ const Chg = styled.div`
 
 export const DEFAULT_WATCHLIST = FALLBACK_WATCHLIST;
 
-const fmtPrice = (p) => {
-  if (p >= 1000) return p.toLocaleString(undefined, { maximumFractionDigits: 0 });
-  if (p >= 10) return p.toFixed(2);
-  return p.toFixed(4);
-};
+const fmtPrice = formatDeskPrice;
 
 export default function WatchlistPanel({
   items = FALLBACK_WATCHLIST,
@@ -202,7 +199,7 @@ export default function WatchlistPanel({
     <Panel>
       <Head title={`Feed ${streamStatus}. LIVE solo si hay precio de Binance. Sin precio no se marca LIVE.`}>
         <span>Watchlist</span>
-        <LiveDot $live={false}>LIVE / DLY / REF</LiveDot>
+        <LiveDot $live={false}>LIVE / DLY</LiveDot>
       </Head>
       <SearchRow>
         <div className="wrap">
@@ -235,15 +232,15 @@ export default function WatchlistPanel({
       <Body>
         {filtered.map((item) => {
           const t = tickers[item.symbol];
-          const price = t?.price ?? item.price;
-          const change = t?.changePct ?? item.change;
-          const up = Number(change) >= 0;
           const liveSym = isLiveSymbol(item.symbol);
+          const delayed = t?.source === 'yahoo' || t?.source === 'finnhub' || t?.feed === 'DELAYED' || t?.data_source === 'delayed';
+          const price = liveSym || delayed ? t?.price : null;
+          const change = liveSym || delayed ? t?.changePct : null;
+          const up = Number(change) >= 0;
           const px = Number(price);
           const ch = Number(change);
           const hasPx = Number.isFinite(px) && px > 0;
-          const delayed = t?.source === 'yahoo' || t?.source === 'finnhub' || t?.feed === 'DELAYED' || t?.data_source === 'delayed';
-          const tag = !hasPx ? '—' : liveSym ? 'LIVE' : delayed ? 'DLY' : 'REF';
+          const tag = !hasPx ? '—' : liveSym ? 'LIVE' : 'DLY';
           return (
             <Row key={item.symbol} $active={activeSymbol === item.symbol}>
               <IconMini $on={item.pinned} type="button" title="Pin" onClick={() => onPin?.(item.symbol)}>

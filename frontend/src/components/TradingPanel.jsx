@@ -15,6 +15,8 @@ import {
 } from '../utils/paperEngine';
 import { recordRiskTrade, loadRiskDesk, riskBudget } from '../utils/riskDesk';
 import { useDeskAuth } from '../context/DeskAuth';
+import { isLiveSymbol } from '../hooks/useLiveMarket';
+import { formatDeskPrice, formatTicketPrice } from '../utils/formatPrice';
 
 /**
  * Dense paper trading ticket — same book as FLOW (`qnv_paper_v1`).
@@ -233,9 +235,9 @@ const Kill = styled.button`
 `;
 
 const fmt = (n) =>
-  n == null || Number.isNaN(n)
+  n == null || Number.isNaN(Number(n))
     ? '—'
-    : Number(n).toLocaleString(undefined, { maximumFractionDigits: n < 10 ? 4 : 2 });
+    : formatDeskPrice(n);
 
 function fillsForExport(fills) {
   return (fills || []).map((f) => ({
@@ -268,7 +270,7 @@ export default function TradingPanel({ symbol, lastPrice }) {
   useEffect(() => {
     if (lastPrice != null && Number.isFinite(lastPrice)) {
       setQuote(asset, { last: lastPrice, bid: lastPrice, ask: lastPrice });
-      setPrice(String(Number(lastPrice).toFixed(lastPrice < 10 ? 4 : 2)));
+      setPrice(formatTicketPrice(lastPrice));
     }
   }, [asset, lastPrice]);
 
@@ -338,7 +340,9 @@ export default function TradingPanel({ symbol, lastPrice }) {
         <Title>Order ticket</Title>
         <Badge title="Simulación local · precios reales · sin broker">Simulación</Badge>
       </Head>
-      <SimBanner>Solo simulación — fills a precio live, P&L en localStorage. No hay broker real.</SimBanner>
+      <SimBanner>
+        Solo simulación — fills al último {isLiveSymbol(asset) ? 'precio LIVE' : 'precio DELAYED'}, P&L en localStorage. No hay broker real.
+      </SimBanner>
 
 
       <Stats>

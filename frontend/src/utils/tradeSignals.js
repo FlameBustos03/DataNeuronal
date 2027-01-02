@@ -4,6 +4,7 @@
  */
 
 import { IndicatorsEngine } from './indicators';
+import { formatDeskPrice } from './formatPrice';
 
 const weight = { strong: 2, medium: 1.5, weak: 1 };
 
@@ -101,10 +102,10 @@ export function evaluateTradeSignal(pack, { changePct24h, treeValue } = {}) {
   if (pack.sma?.value != null) {
     if (pack.price > pack.sma.value) {
       votes.push({ side: 'buy', w: weight.weak, src: 'SMA' });
-      reasons.push(`Precio sobre SMA20 (${pack.sma.value.toFixed(2)}).`);
+      reasons.push(`Precio sobre SMA20 (${formatDeskPrice(pack.sma.value)}).`);
     } else {
       votes.push({ side: 'sell', w: weight.weak, src: 'SMA' });
-      reasons.push(`Precio bajo SMA20 (${pack.sma.value.toFixed(2)}).`);
+      reasons.push(`Precio bajo SMA20 (${formatDeskPrice(pack.sma.value)}).`);
     }
   }
 

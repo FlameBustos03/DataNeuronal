@@ -7,6 +7,7 @@ import { fetch24hStats } from '../../hooks/useLiveMarket';
 import { Skeleton, StatusBanner } from '../common/LoadState';
 import { FAMILIES, NAV_SECTIONS } from '../../utils/deskMap';
 import { ETF_BUCKETS } from '../../utils/universe';
+import { formatDeskPrice } from '../../utils/formatPrice';
 
 const Wrap = styled.div`
   height: 100%;
@@ -134,8 +135,7 @@ const JUMP_ACCENT = {
   desk: '#A1A4B0',
 };
 
-const fmtPx = (p) =>
-  p >= 1000 ? p.toLocaleString(undefined, { maximumFractionDigits: 0 }) : p >= 10 ? p.toFixed(2) : p.toFixed(4);
+const fmtPx = formatDeskPrice;
 
 export default function ExploreSection({ onNavigate, onOpenChart, onOpenFlow, onOpenQuant }) {
   const [movers, setMovers] = useState([]);

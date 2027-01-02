@@ -182,8 +182,8 @@ export default function SearchBar({ onSearch }) {
                   <div className="sym">{asset.symbol}</div>
                   <div className="name">{asset.name}</div>
                 </div>
-                <LiveTag $live={live} title={live ? 'Stream real' : 'Ticker de referencia, sin feed en este build'}>
-                  {live ? 'LIVE' : 'REF'}
+                <LiveTag $live={live} title={live ? 'Stream real de Binance' : 'Quote delayed de Yahoo, no es LIVE'}>
+                  {live ? 'LIVE' : 'DELAYED'}
                 </LiveTag>
                 <div className="type">{asset.type}</div>
               </ResultItem>

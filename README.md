@@ -9,6 +9,12 @@ Local paper trading desk: live crypto (Binance public API), oil/DXY (Yahoo via y
 | Crypto candles, tickers, L2 | Binance public REST/WS (`api.binance.com` → `data-api.binance.vision`) | None |
 | WTI / Brent / DXY | Yahoo Finance via `yfinance` | None |
 | News | Backend RSS (Cointelegraph, Decrypt, CoinDesk, BBC Business, CNBC) | None |
+| Macro curve, CPI, Fed releases | OpenBB 5 local `:6900` (Federal Reserve + BLS), cached by Flask | None for this panel |
+| Equities, ETF holdings, SEC financials | OpenBB Nasdaq + SEC, cached by Flask | None. DELAYED / REF |
+| COT positioning | OpenBB CFTC weekly report | None. CONTEXT |
+| EIA oil | OpenBB EIA | Free `EIA_API_KEY`. Without it the panel says the key is missing |
+| ECB FX, SF Fed sentiment, OpenBB RSS | OpenBB local `:6900` | None. CONTEXT |
+| Equity option chains | OpenBB Nasdaq delayed | None. Analysis and paper only |
 | Paper trading & alerts | Browser `localStorage` | Local only |
 
 If Yahoo/Binance fail, the backend falls back to simulation and flags `data_source: "simulated"` (top bar shows **Simulado**).
@@ -47,13 +53,22 @@ Starts backend + Vite frontend together (logs under `/tmp/dn-*.log`). Stop with 
 | Route | Notes |
 |-------|--------|
 | `GET /api/health` | Status + `market_data_source` |
-| `GET /api/market/usd-oil` | WTI history + RSI/EMA |
-| `GET /api/market/usd-index` | DXY |
+| `GET /api/market/usd-oil` | WTI Yahoo DELAYED + RSI/EMA. Vacío si Yahoo no responde |
+| `GET /api/market/usd-index` | DXY Yahoo DELAYED. Vacío si Yahoo no responde |
 | `GET /api/market/crypto/<symbol>` | Binance OHLCV |
-| `GET /api/market/live` | Live bundle (oil + crypto) |
+| `GET /api/market/candles` | Yahoo delayed OHLC for equities/ETFs. Never LIVE |
+| `GET /api/market/live` | Bundle mixto: crypto Binance LIVE + oil/DXY Yahoo DELAYED |
 | `GET /api/analysis/signals` | Real COMPRA/VENTA + Spanish reasons |
-| `GET /api/analysis/correlation` | Pearson on live closes |
+| `GET /api/analysis/correlation` | Pearson on recent closes; crypto LIVE, oil/DXY DELAYED |
 | `GET /api/news` | Cached RSS |
+| `GET /api/macro/panel` | OpenBB/FRED macro context, cached 15 min, badge CONTEXT |
+| `GET /api/derivatives/panel` | Deribit funding, DVOL and BTC/ETH options, cached 5 min, badge CONTEXT |
+| `GET /api/equities/panel` | Nasdaq delayed quotes, ETF holdings, SEC financials |
+| `GET /api/cot/panel` | CFTC COT and EIA status |
+| `GET /api/quant/context` | Descriptive risk metrics and ECB FX |
+| `GET /api/news/openbb` | OpenBB RSS and daily SF Fed sentiment |
+| `GET /api/equity-options/panel` | Delayed equity option chain, paper/analysis only |
+| `GET /api/assistant/command` | Read-only desk commands. No orders |
 | Socket `market_update` | `price`, `volume`, `rsi`, `nodes`, `connections`, `data_source` |
 
 ## Hotkeys

@@ -3,7 +3,7 @@
  *
  * Data honesty rule: `live` is true only for symbols the app can actually
  * stream (Binance public API, no key). Equities/ETFs use delayed Yahoo
- * (or Finnhub if keyed) via /api/market/quotes; REF seed is fallback only.
+ * (or Finnhub if keyed) via /api/market/quotes. Sin quote delayed el last queda vacío.
  */
 
 import { BINANCE_MAP } from '../hooks/useLiveMarket';
@@ -107,7 +107,7 @@ const RAW = [
   ['PLTR', 'Palantir', 'equity', 'ai'],
   ['ORCL', 'Oracle', 'equity', 'ai'],
 
-  // ── ETFs (delayed Yahoo via backend; REF seed fallback) ──
+  // ── ETFs (delayed Yahoo via backend; blank until the quote arrives) ──
   // Broad / beta
   ['SPY', 'SPDR S&P 500', 'etf', 'macro', 'broad'],
   ['VOO', 'Vanguard S&P 500', 'etf', 'macro', 'broad'],
